@@ -51,12 +51,12 @@ Defined in `compose.yaml`, built and tested in CI, runnable anywhere Docker is a
 
 | Trigger | Jobs |
 |---|---|
-| Push / pull request | Lint, type-check, backend tests (PostgreSQL service), frontend tests and build, secret scan |
+| Push to `main` | Lint, type-check, backend tests (PostgreSQL service), frontend tests and build, secret scan |
 | Release tag (`v*`) | Build backend and frontend images; run a container smoke test |
 
 ## Releases
 
-- One branch per phase, merged into `main` through a pull request.
+- Single-developer workflow: commits are pushed directly to `main`; CI runs on every push.
 - One tag per completed phase (`v0.1.0` = Phase 1, …) with release notes.
 
 ## Backups

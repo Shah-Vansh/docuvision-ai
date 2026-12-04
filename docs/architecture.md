@@ -216,7 +216,7 @@ never import upward. Production code never imports from `ml/`.
 ```
 docuvision-ai/
 ├── .github/
-│   ├── workflows/ci.yml          lint, type-check, tests on every push / PR
+│   ├── workflows/ci.yml          lint, type-check, tests on every push
 │   └── dependabot.yml
 ├── backend/
 │   ├── pyproject.toml · uv.lock · Dockerfile

@@ -6,8 +6,8 @@ Status: **approved plan (Phase 0)**. Updated at the end of every phase.
 
 1. Build a thin end-to-end system first (upload → OCR → results → UI), then replace and
    improve one stage per phase. The application works end to end from Phase 1 onward.
-2. Each phase is developed on its own branch and merged into `main` by pull request, tagged
-   as a release.
+2. Single-developer workflow: work is committed and pushed directly to `main`. Each completed
+   phase is tagged as a release.
 3. Each phase ends with a learning note in [learning/](learning/) covering what was used, how
    it works internally, its versions/variants, the alternatives not chosen and why, common
    mistakes and interview questions.
