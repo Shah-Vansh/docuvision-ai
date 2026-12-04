@@ -1,0 +1,27 @@
+# 0008 — Custom YOLO layout model initialised from IndicDLP
+
+Status: Accepted
+
+## Context
+Layout detection must work on English, Hindi and Gujarati documents and include classes such
+as form fields, handwriting, signatures and stamps. IndicDLP (MIT) provides 42 labels over 12
+languages and published pretrained models (YOLOv10x reports mAP50-95 57.7 on its test set).
+
+## Decision
+Train a small YOLO model (nano/small, latest Ultralytics release) on Kaggle GPUs using
+DocLayNet and a Hindi/Gujarati subset of IndicDLP, mapped to our own class set. Use the
+IndicDLP YOLOv10x weights as initialisation/teacher and as the reference for comparison.
+Export to ONNX for CPU inference.
+
+## Alternatives
+- **Use IndicDLP YOLOv10x directly:** good accuracy but ~30M parameters and missing some of
+  our classes; kept as a baseline.
+- **DocLayout-YOLO, PP-DocLayout:** strong pretrained models without our class set.
+- **RT-DETR / D-FINE:** transformer detectors; slower on CPU.
+- **LayoutLMv3, Detectron2:** non-commercial weights or heavy for CPU.
+
+## Consequences
+- A model we trained, with measured mAP against a published baseline.
+- Ultralytics is AGPL-3.0: acceptable for this open repository; a closed commercial
+  deployment would require a different detector or license.
+- Signature/stamp examples may need manual annotation if IndicDLP lacks those classes.
