@@ -1,0 +1,72 @@
+# Models
+
+Status: **selection approved (Phase 0)**. No model has been trained or benchmarked yet.
+Results sections are filled only with measured numbers, stating dataset, split and hardware.
+
+## Principles
+
+- All production inference runs on CPU through ONNX Runtime
+  ([decision 0005](decisions/0005-onnx-runtime-cpu-inference.md)).
+- Models load lazily in the worker; ONNX Runtime threads are capped to the available cores.
+- Every model ships with a **model card** (`models/<name>/card.yaml`): version, task, input
+  size, classes or character set, training data, metrics, export details and SHA-256.
+- Training runs on Kaggle/Colab GPUs from scripts in `ml/training/`; evaluation scripts in
+  `ml/evaluation/` produce the reported metrics.
+
+## Stage-by-stage selection
+
+| Stage | Production choice | Trained by us | Alternatives considered |
+|---|---|---|---|
+| PDF input | pypdfium2 text layer + rendering | — | PyMuPDF (AGPL), pdf2image (Poppler) |
+| Orientation | PP-LCNet document orientation classifier (ONNX) | — | Tesseract OSD (weak on Indic scripts) |
+| Preprocessing | OpenCV: deskew, denoise, binarize, perspective | — | UVDoc dewarping (optional later) |
+| Layout | Small YOLO (latest Ultralytics), our class set | ✅ | IndicDLP YOLOv10x (baseline/teacher), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
+| Script identification | MobileNetV3-small classifier: Latin / Devanagari / Gujarati | ✅ | Unicode-based detection after OCR (circular) |
+| Text detection | PP-OCRv5 detection (DBNet) via RapidOCR | — | CRAFT, EAST |
+| Printed recognition — English | PP-OCRv5 Latin | — | Tesseract, docTR, TrOCR-printed |
+| Printed recognition — Hindi | PP-OCRv5 Devanagari | Fine-tune if benchmark warrants | Tesseract `hin` |
+| Printed recognition — Gujarati | Winner of benchmark: Tesseract `guj` / IIIT Mozhi model / our fine-tuned recognizer | ✅ (candidate) | Surya (license, CPU cost), EasyOCR (no Gujarati) |
+| Handwriting segmentation | Text detector fine-tuned on synthetic handwritten pages | ✅ | Projection profiles (baseline), YOLO word detector |
+| Handwriting — English | TrOCR-small (handwritten), fine-tuned on IAM | ✅ | TrOCR-base (slower), CRNN |
+| Handwriting — Hindi, Gujarati | CRNN-CTC (CNN + BiLSTM + CTC) | ✅ | PARSeq/SVTR (stretch), TrOCR with multilingual decoder (stretch) |
+| Tables | SLANet-plus via RapidTable (ONNX) | — | Table Transformer (heavier) |
+| Document type | Rules + layout features + TF-IDF / logistic regression | ✅ (light) | Deep classifier on RVL-CDIP |
+| Field extraction | Rules + regex + layout geometry; LLM-assisted, always validated | — | LiLT (stretch), LayoutLMv3 (non-commercial), Donut |
+| Embeddings | multilingual-e5-small (384-d) baseline | — | BGE-M3, L3Cube IndicSBERT (benchmarked) |
+| LLM | Small 4-bit instruct model via Ollama, chosen by benchmark | — | Qwen, Gemma, Llama families; Indic-tuned models |
+
+## Layout class set (initial proposal)
+
+`title`, `section-heading`, `paragraph`, `list`, `table`, `figure`, `caption`,
+`header`, `footer`, `page-number`, `form-field`, `handwriting`, `signature`, `stamp`.
+
+Final classes are fixed in Phase 3 after inspecting the IndicDLP label distribution and the
+DocLayNet mapping; classes with too few examples are merged or annotated manually.
+
+## Evaluation plan
+
+| Model | Metric | Evaluation data |
+|---|---|---|
+| Layout | mAP50, mAP50-95, per-class precision/recall | DocLayNet-base test, IndicDLP Hindi/Gujarati test, own test set |
+| Script ID | Accuracy, confusion matrix | Held-out lines from Mozhi, IAM, IIIT sets |
+| Printed recognition | CER, WER | Mozhi-Hindi/Gujarati test; SROIE/FUNSD text |
+| Handwriting | CER, WER | IAM-line test; IIIT Hindi/Gujarati test |
+| Field extraction | Field-level precision/recall/F1, exact match | SROIE, CORD, FUNSD, own test set |
+| Q&A | Answer accuracy, correct "not found", citation validity, latency | Own Q&A set |
+| Runtime | Latency per stage, peak memory, throughput | Development machine (i3-10100F, 16 GB) |
+
+## Memory budget (planned)
+
+| Process | Estimated RAM |
+|---|---|
+| Worker: vision/OCR models (lazy) | ~1–1.5 GB |
+| Worker: embedding model | ~0.5 GB |
+| Ollama with a 3–4B model | ~2.5–3 GB |
+| PostgreSQL + API + frontend dev server | ~1 GB |
+| Total | ~5–6 GB |
+
+Estimates are replaced with measurements in Phase 9.
+
+## Results
+
+None yet.
