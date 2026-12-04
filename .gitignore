@@ -1,0 +1,45 @@
+# --- Environment & secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# --- Node / frontend ---
+node_modules/
+dist/
+*.tsbuildinfo
+
+# --- Runtime data (uploads, page images, logs) ---
+var/
+
+# --- Model weights (cards are tracked, weights are not) ---
+models/**/*.onnx
+models/**/*.pt
+models/**/*.pth
+models/**/*.safetensors
+models/**/*.bin
+
+# --- Datasets & experiment outputs (datasets live outside the repo) ---
+/data/
+ml/runs/
+ml/outputs/
+
+# --- Notebooks checkpoints ---
+.ipynb_checkpoints/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
