@@ -68,4 +68,50 @@ Developed natively on Windows 10 (Intel i3-10100F, 16 GB RAM, no usable GPU). Al
 inference is designed to run on CPU; model training runs on free cloud GPUs. The project is
 Docker-ready: Dockerfiles and Compose are built and tested in CI.
 
-Setup instructions will be added in Phase 1.
+### Prerequisites
+
+- [uv](https://docs.astral.sh/uv/) (installs Python 3.12 for the project)
+- PostgreSQL 18 with the `vector`, `pg_trgm` and `citext` extensions available
+- Node.js 22 (frontend, from Phase 1 slice 6)
+
+### Database (one-time, as the `postgres` superuser)
+
+```sql
+CREATE ROLE docuvision LOGIN PASSWORD '<choose-a-password>';
+CREATE DATABASE docuvision OWNER docuvision;
+CREATE DATABASE docuvision_test OWNER docuvision;
+-- run the next three lines in BOTH databases (\c docuvision, then \c docuvision_test)
+CREATE EXTENSION IF NOT EXISTS vector;
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE EXTENSION IF NOT EXISTS citext;
+```
+
+### Configuration
+
+One `.env` file in the repository root configures the backend, worker and frontend:
+
+```bash
+cp .env.example .env          # then set the database password in .env
+```
+
+Only `VITE_`-prefixed variables reach the browser bundle; secrets never use that prefix.
+In containers and production the same names are set as real environment variables.
+
+### Backend
+
+```bash
+cd backend
+uv sync                       # creates .venv with Python 3.12 and all dependencies
+uv run pytest                 # tests (integration tests need TEST_DATABASE_URL)
+uv run uvicorn docuvision.main:create_app --factory --reload
+```
+
+API docs: http://localhost:8000/api/v1/docs
+
+### Quality checks
+
+```bash
+cd backend
+uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
+uv run pre-commit install --config ../.pre-commit-config.yaml   # once: run checks on every commit
+```

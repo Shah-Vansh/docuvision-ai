@@ -1,0 +1,84 @@
+"""API entry point.
+
+Run in development with:
+    uv run uvicorn docuvision.main:create_app --factory --reload
+
+The application factory means importing this module never requires configuration,
+which keeps tests and tooling independent of the environment.
+"""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, FastAPI, status
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from docuvision import __version__
+from docuvision.core.config import Settings, get_settings
+from docuvision.core.db import Database, get_database
+from docuvision.core.errors import register_error_handlers
+from docuvision.core.logging import RequestContextMiddleware, configure_logging, get_logger
+
+API_PREFIX = "/api/v1"
+
+logger = get_logger(__name__)
+system_router = APIRouter(tags=["system"])
+
+
+@system_router.get("/health")
+async def health() -> dict[str, str]:
+    """Liveness: the process is up. Does not touch dependencies."""
+    return {"status": "ok", "version": __version__}
+
+
+@system_router.get("/ready", responses={503: {"description": "A dependency is unavailable"}})
+async def ready(database: Annotated[Database, Depends(get_database)]) -> JSONResponse:
+    """Readiness: dependencies the API needs are reachable."""
+    checks = {"database": await database.is_reachable()}
+    all_ok = all(checks.values())
+    if not all_ok:
+        logger.warning("readiness_failed", checks=checks)
+    return JSONResponse(
+        status_code=status.HTTP_200_OK if all_ok else status.HTTP_503_SERVICE_UNAVAILABLE,
+        content={"status": "ok" if all_ok else "unavailable", "checks": checks},
+    )
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        app.state.database = Database(settings)
+        logger.info("api_started", environment=settings.app_env.value, version=__version__)
+        try:
+            yield
+        finally:
+            await app.state.database.dispose()
+            logger.info("api_stopped")
+
+    app = FastAPI(
+        title="DocuVision API",
+        version=__version__,
+        lifespan=lifespan,
+        docs_url=f"{API_PREFIX}/docs",
+        openapi_url=f"{API_PREFIX}/openapi.json",
+        redoc_url=None,
+    )
+    app.state.settings = settings
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    )
+    app.add_middleware(RequestContextMiddleware)
+    register_error_handlers(app)
+
+    app.include_router(system_router, prefix=API_PREFIX)
+    return app
