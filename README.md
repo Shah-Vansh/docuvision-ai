@@ -4,9 +4,11 @@ Intelligent document understanding platform for **English, Hindi and Gujarati** 
 printed and handwritten. It detects document layout, recognizes text, extracts and validates
 structured fields, and answers questions grounded in the uploaded documents.
 
-> **Status: Phase 0 — architecture and planning.** No application code exists yet.
-> This README describes the planned system; sections are updated as each phase is
-> implemented. Nothing below is claimed as working until its phase is complete.
+>  **Status: Phase 1 complete — walking skeleton.** You can sign in, upload a PDF or image,
+> and see the extracted text with line boxes over each page. Born-digital pages use their
+> text layer; scanned pages go through baseline OCR (RapidOCR). Layout detection, Indic
+> OCR, handwriting, fields, search and Q&A arrive in later phases (see the
+> [roadmap](docs/roadmap.md)); nothing below is claimed as working until its phase is done.
 
 ## What it will do
 
@@ -46,7 +48,7 @@ models/     Model cards (weights are not committed)
 docs/       Architecture, decisions, datasets, models, API, security, deployment, learning notes
 ```
 
-Folders are created when the phase that needs them starts.
+Folders inside `ml/` and `models/` fill up as the phases that need them start.
 
 ## Documentation
 
@@ -72,7 +74,7 @@ Docker-ready: Dockerfiles and Compose are built and tested in CI.
 
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12 for the project)
 - PostgreSQL 18 with the `vector`, `pg_trgm` and `citext` extensions available
-- Node.js 22 (frontend, from Phase 1 slice 6)
+- Node.js 22 or newer (frontend)
 
 ### Database (one-time, as the `postgres` superuser)
 
@@ -124,6 +126,32 @@ uv run alembic revision --autogenerate -m "describe the change"
 uv run alembic upgrade head
 ```
 
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173 (API URL from VITE_API_BASE_URL in .env)
+npm test                      # unit and component tests (Vitest)
+npm run lint && npm run typecheck && npm run build
+```
+
+Run the API and the worker as well, then open http://localhost:5173 and create an account.
+
+### ML scripts
+
+`ml/` is a separate uv project for data preparation, training, evaluation and ONNX export;
+the backend never imports it. Gated datasets need `HF_TOKEN` in the root `.env`.
+
+```bash
+cd ml
+uv sync
+uv run pytest
+uv run python -m data_prep.indicdlp_subset --inspect      # show the dataset schema
+uv run python -m data_prep.indicdlp_subset --dry-run      # count Hindi/Gujarati pages
+uv run python -m data_prep.indicdlp_subset --out D:/Dataset_project/indicdlp-hi-gu
+```
+
 ### Quality checks
 
 ```bash
@@ -131,3 +159,8 @@ cd backend
 uv run ruff check . && uv run ruff format --check . && uv run mypy && uv run pytest
 uv run pre-commit install --config ../.pre-commit-config.yaml   # once: run checks on every commit
 ```
+
+GitHub Actions runs the same checks on every push to `main`: pre-commit hooks, backend
+tests against a PostgreSQL service with a coverage floor, migration drift check, frontend
+lint/typecheck/tests/build, ml lint and tests, and a secret scan over the full history.
+Dependabot proposes dependency updates weekly.

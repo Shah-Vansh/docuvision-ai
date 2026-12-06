@@ -1,6 +1,6 @@
 # Testing strategy
 
-Status: **approved strategy (Phase 0)**.
+Status: **approved strategy (Phase 0)**; conventions updated as implemented in Phase 1.
 
 Testing is part of every phase: each feature lands with its tests, and a failing test is never
 skipped silently. Every bug fix includes a test that reproduces the bug.
@@ -40,15 +40,19 @@ Small, safe-to-commit files in `backend/tests/fixtures/`:
 
 ## Quality gates (CI)
 
-- Ruff (lint + format check), mypy strict, TypeScript `strict`, ESLint.
-- pytest with a PostgreSQL service container; coverage reported, target ~80% for business
-  logic.
+- Ruff (lint + format check), mypy strict, TypeScript `strict`, oxlint.
+- pytest with a PostgreSQL service container; `alembic check` fails if the models and
+  migrations drift apart; coverage must stay at or above 85% (`fail_under`).
 - Frontend tests and production build.
-- Secret scan.
+- ml script lint and tests.
+- Secret scan (gitleaks) over the full git history.
 
 ## Conventions
 
 - Tests mirror module names (`tests/unit/extraction/test_normalize.py`).
-- Each test sets up its own data; database tests run inside a transaction rolled back after
-  the test.
+- Each test sets up its own data; database tests start from empty tables (`TRUNCATE ...
+  CASCADE` before each test). A rolled-back outer transaction was not used because the code
+  under test commits its own transactions and the job-queue tests need several connections.
+- Tests that load real OCR models are marked `models` and skipped in CI
+  (`pytest -m "not models"`).
 - No network access in unit tests; external services are faked behind their interfaces.

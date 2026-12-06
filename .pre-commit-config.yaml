@@ -38,3 +38,15 @@ repos:
         language: system
         pass_filenames: false
         files: ^backend/src/
+      - id: ruff-check-ml
+        name: ruff check (ml)
+        entry: uv run --project ml ruff check --fix
+        language: system
+        types: [python]
+        files: ^ml/
+      - id: ruff-format-ml
+        name: ruff format (ml)
+        entry: uv run --project ml ruff format
+        language: system
+        types: [python]
+        files: ^ml/

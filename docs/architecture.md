@@ -235,7 +235,7 @@ docuvision-ai/
 │   └── tests/  unit/ · integration/ · api/ · regression/ · fixtures/
 ├── frontend/
 │   ├── package.json · vite.config.ts · tsconfig.json · Dockerfile
-│   └── src/  api/ · features/ · components/ · lib/
+│   └── src/  api/ · auth/ · components/ · pages/ · test/
 ├── ml/
 │   ├── pyproject.toml            heavy training dependencies, never deployed
 │   └── data_prep/ · training/ · evaluation/ · export/

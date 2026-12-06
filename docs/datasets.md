@@ -25,7 +25,7 @@ each dataset; until then this document records sources, licenses and handling ru
 | Dataset | Content | Scripts | License | Use | Status |
 |---|---|---|---|---|---|
 | DocLayNet-base ([source](https://huggingface.co/datasets/pierreguillou/DocLayNet-base), subset of [DocLayNet](https://github.com/DS4SD/DocLayNet)) | ~10% random sample of DocLayNet's 80K pages, 11 classes, 6 domains | Mostly English | CDLA-Permissive-1.0 (DocLayNet) | Layout training/evaluation | Downloaded |
-| [IndicDLP](https://huggingface.co/datasets/ai4bharat/IndicDLP) ([project](https://indicdlp.github.io)) | ~120K pages, 12 languages, 42 labels, 12 domains; YOLO format | Includes Hindi and Gujarati (~8.6% each) | MIT | Hindi/Gujarati subset (~15 GB) for layout training | Access granted; subset fetched by script in Phase 1 |
+| [IndicDLP](https://huggingface.co/datasets/IndicDLP/IndicDLP-dataset) ([project](https://indicdlp.github.io)) | ~120K pages, 12 languages, 42 labels, 12 domains; YOLO format | Includes Hindi and Gujarati (~8.6% each) | MIT | Hindi/Gujarati subset (~15 GB) for layout training | Subset script ready (`ml/data_prep/indicdlp_subset.py`); downloaded to `DATA_ROOT/indicdlp-hi-gu` before Phase 3 |
 
 DocLayNet-base is a community subset, not the official release; the full DocLayNet core
 archive (28 GiB) did not fit the available disk.

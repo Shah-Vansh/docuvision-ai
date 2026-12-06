@@ -35,6 +35,7 @@ dev = [
     "mypy>=2.4.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
     "ruff>=0.17.6",
 ]
@@ -89,6 +90,18 @@ markers = [
   "integration: needs a PostgreSQL test database",
   "models: needs real model files (not run in CI)",
 ]
+
+[tool.coverage.run]
+source = ["docuvision"]
+branch = true
+# SQLAlchemy async runs database code in greenlets; without this those lines look unrun.
+concurrency = ["greenlet", "thread"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+fail_under = 85
+exclude_also = ["if TYPE_CHECKING:", "if __name__ == .__main__.:"]
 
 # ---------------------------------------------------------------- Alembic
 [tool.alembic]
