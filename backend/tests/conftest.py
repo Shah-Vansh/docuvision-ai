@@ -8,6 +8,7 @@ use the database in TEST_DATABASE_URL (read from the environment or the project
 import asyncio
 import os
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from alembic import command
@@ -44,9 +45,9 @@ def make_settings(**overrides: object) -> Settings:
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
+def client(tmp_path: Path) -> Iterator[TestClient]:
     """API client whose database is deliberately unreachable."""
-    with TestClient(create_app(make_settings())) as test_client:
+    with TestClient(create_app(make_settings(storage_root=tmp_path))) as test_client:
         yield test_client
 
 
@@ -82,12 +83,37 @@ def clean_database(test_database_url: str) -> str:
     return test_database_url
 
 
-def make_db_client(database_url: str, **overrides: object) -> TestClient:
-    return TestClient(create_app(make_settings(database_url=database_url, **overrides)))
+def make_db_client(database_url: str, storage_root: Path, **overrides: object) -> TestClient:
+    settings = make_settings(database_url=database_url, storage_root=storage_root, **overrides)
+    return TestClient(create_app(settings))
 
 
 @pytest.fixture
-def db_client(clean_database: str) -> Iterator[TestClient]:
+def db_client(clean_database: str, tmp_path: Path) -> Iterator[TestClient]:
     """API client connected to an empty, fully migrated test database."""
-    with make_db_client(clean_database) as test_client:
+    with make_db_client(clean_database, tmp_path) as test_client:
         yield test_client
+
+
+def signed_in_headers(client: TestClient, email: str) -> dict[str, str]:
+    """Register a user and return an Authorization header for them."""
+    password = "a long enough passphrase"
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": password, "full_name": email.split("@")[0]},
+    )
+    response = client.post("/api/v1/auth/login", json={"email": email, "password": password})
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
+
+
+def run_sql(database_url: str, sql: str) -> list[tuple[object, ...]]:
+    async def go() -> list[tuple[object, ...]]:
+        engine = create_async_engine(database_url)
+        try:
+            async with engine.begin() as conn:
+                result = await conn.execute(text(sql))
+                return [tuple(row) for row in result] if result.returns_rows else []
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(go())

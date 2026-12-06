@@ -1,15 +1,13 @@
 """Auth endpoints against the real test database."""
 
-import asyncio
 from http.cookies import SimpleCookie
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from httpx2 import Response
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import create_async_engine
 
-from tests.conftest import make_db_client
+from tests.conftest import make_db_client, run_sql
 
 pytestmark = pytest.mark.integration
 
@@ -36,19 +34,6 @@ def refresh_with(client: TestClient, refresh_token: str) -> Response:
     """Send one specific refresh token, ignoring whatever the cookie jar holds."""
     client.cookies.clear()
     return client.post(f"{AUTH}/refresh", headers={"Cookie": f"refresh_token={refresh_token}"})
-
-
-def run_sql(database_url: str, sql: str) -> list[tuple[object, ...]]:
-    async def go() -> list[tuple[object, ...]]:
-        engine = create_async_engine(database_url)
-        try:
-            async with engine.begin() as conn:
-                result = await conn.execute(text(sql))
-                return [tuple(row) for row in result] if result.returns_rows else []
-        finally:
-            await engine.dispose()
-
-    return asyncio.run(go())
 
 
 # ---------------------------------------------------------------- registration
@@ -83,8 +68,10 @@ def test_register_rejects_short_password(db_client: TestClient) -> None:
 # ---------------------------------------------------------------- login
 
 
-def test_login_returns_access_token_and_secure_refresh_cookie(clean_database: str) -> None:
-    with make_db_client(clean_database, refresh_cookie_secure=True) as client:
+def test_login_returns_access_token_and_secure_refresh_cookie(
+    clean_database: str, tmp_path: Path
+) -> None:
+    with make_db_client(clean_database, tmp_path, refresh_cookie_secure=True) as client:
         register(client)
         response = login(client)
 
@@ -121,8 +108,8 @@ def test_login_failures_look_identical(db_client: TestClient) -> None:
     assert wrong_password.json()["error"]["message"] == unknown_email.json()["error"]["message"]
 
 
-def test_login_is_rate_limited_after_repeated_failures(clean_database: str) -> None:
-    with make_db_client(clean_database, login_max_failures=3) as client:
+def test_login_is_rate_limited_after_repeated_failures(clean_database: str, tmp_path: Path) -> None:
+    with make_db_client(clean_database, tmp_path, login_max_failures=3) as client:
         register(client)
         for _ in range(3):
             assert login(client, password="wrong passphrase!!").status_code == 401

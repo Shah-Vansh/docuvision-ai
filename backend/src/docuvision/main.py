@@ -17,11 +17,17 @@ from fastapi.responses import JSONResponse
 
 from docuvision import __version__
 from docuvision.auth.router import router as auth_router
+from docuvision.core.body_limit import BodyLimitMiddleware, BodyLimitRule
 from docuvision.core.config import API_PREFIX, Settings, get_settings
 from docuvision.core.db import Database, get_database
 from docuvision.core.errors import register_error_handlers
 from docuvision.core.logging import RequestContextMiddleware, configure_logging, get_logger
 from docuvision.core.ratelimit import FailureLimiter
+from docuvision.core.storage import LocalStorage
+from docuvision.documents.router import MULTIPART_OVERHEAD_BYTES
+from docuvision.documents.router import router as documents_router
+
+DEFAULT_MAX_BODY_BYTES = 1024 * 1024
 
 logger = get_logger(__name__)
 system_router = APIRouter(tags=["system"])
@@ -67,11 +73,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=f"{API_PREFIX}/docs",
         openapi_url=f"{API_PREFIX}/openapi.json",
         redoc_url=None,
+        form_limits={"max_files": 1, "max_fields": 10},
     )
     app.state.settings = settings
     app.state.login_limiter = FailureLimiter(
         settings.login_max_failures, settings.login_failure_window_seconds
     )
+    app.state.storage = LocalStorage(settings.storage_root)
 
     app.add_middleware(
         CORSMiddleware,
@@ -80,9 +88,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
+    # JSON bodies are small; only the upload endpoint accepts more.
+    app.add_middleware(
+        BodyLimitMiddleware,
+        default_max_bytes=DEFAULT_MAX_BODY_BYTES,
+        rules=(
+            BodyLimitRule(
+                "POST",
+                f"{API_PREFIX}/documents",
+                settings.max_upload_bytes + MULTIPART_OVERHEAD_BYTES,
+            ),
+        ),
+    )
+    # Added last, so it runs first: every response, even a 413, gets a request id.
     app.add_middleware(RequestContextMiddleware)
     register_error_handlers(app)
 
     app.include_router(system_router, prefix=API_PREFIX)
     app.include_router(auth_router, prefix=API_PREFIX)
+    app.include_router(documents_router, prefix=API_PREFIX)
     return app

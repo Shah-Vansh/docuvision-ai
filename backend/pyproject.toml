@@ -9,9 +9,12 @@ dependencies = [
     "asyncpg>=0.32.0",
     "email-validator>=2.4.0",
     "fastapi>=0.165.2",
+    "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
+    "pypdfium2>=5.15.2",
+    "python-multipart>=0.0.34",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.55.0",
@@ -64,6 +67,11 @@ strict = true
 plugins = ["pydantic.mypy"]
 mypy_path = "src"
 packages = ["docuvision"]
+
+[[tool.mypy.overrides]]
+# Ships without type information.
+module = ["pypdfium2", "pypdfium2.*"]
+ignore_missing_imports = true
 
 [tool.pydantic-mypy]
 init_forbid_extra = true

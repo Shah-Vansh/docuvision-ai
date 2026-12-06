@@ -77,6 +77,19 @@ Notes:
 | POST | `/documents/{id}/reprocess` | Re-run the pipeline. `202` with job |
 | DELETE | `/documents/{id}` | Soft delete; files purged by a background job |
 
+Notes:
+
+- Upload: one multipart field `file`. The type is decided from the file's first bytes
+  (PDF, PNG, JPEG); the name and the client's `Content-Type` are ignored. Errors:
+  `413 FILE_TOO_LARGE` / `413 PAYLOAD_TOO_LARGE` (over 20 MB), `415 UNSUPPORTED_FILE_TYPE`,
+  `422 EMPTY_FILE`, `INVALID_DOCUMENT`, `ENCRYPTED_PDF`, `TOO_MANY_PAGES` (over 50) or
+  `IMAGE_TOO_LARGE` (over 40 megapixels).
+- A successful upload is `202`: the document starts as `queued` with a `process_document` job.
+- The list is newest first. Pass the returned `next_cursor` as `cursor` for the next page;
+  `limit` is 1 to 100 (default 20).
+- Another user's document, a deleted one and a missing one all return `404`.
+- Every endpoint except upload accepts request bodies of at most 1 MB.
+
 ## Search and Q&A
 
 | Method | Path | Description |

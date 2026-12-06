@@ -66,6 +66,11 @@ class Settings(DatabaseSettings):
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
 
+    # Uploads. Pixel limit guards against decompression bombs (tiny file, huge image).
+    max_upload_bytes: int = Field(default=20 * 1024 * 1024, ge=1)
+    max_pages: int = Field(default=50, ge=1)
+    max_image_pixels: int = Field(default=40_000_000, ge=1)
+
     # Authentication. The secret signs access tokens; the app refuses to start without it.
     jwt_secret: SecretStr
     access_token_ttl_minutes: int = Field(default=15, ge=1, le=60)

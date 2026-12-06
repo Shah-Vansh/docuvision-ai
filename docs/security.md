@@ -52,6 +52,16 @@ Security is designed in from the first phase, not added at the end.
 | Path traversal | Files stored under random keys; original names only displayed, after sanitising |
 | Content sniffing on download | `Content-Disposition: attachment`, `X-Content-Type-Options: nosniff` |
 
+Implementation notes:
+
+- Size is checked twice: the request is refused from its `Content-Length` before reading,
+  and the stream is cut off at the limit when there is no length (chunked uploads). Other
+  endpoints accept at most 1 MB.
+- At upload only headers and metadata are read (page count with pdfium, image header and
+  structure with Pillow), in a worker thread. Rendering pages happens in the worker.
+- A failed upload never leaves files behind: the temporary file and any stored copy are
+  removed if validation or the database write fails.
+
 ## Data protection
 
 - Logs contain IDs, counts, durations and error codes — never document text or field values.
