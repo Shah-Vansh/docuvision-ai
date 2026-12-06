@@ -38,6 +38,14 @@ class Region(BaseModel):
     lines: list[Line]
 
 
+class Preprocessing(BaseModel):
+    """Clean-up applied before OCR. Absent for pages read from the PDF text layer."""
+
+    steps: list[str]
+    # Degrees the page was rotated counter-clockwise to straighten it (0 if not deskewed).
+    deskew_angle: float = 0.0
+
+
 class PageResult(BaseModel):
     page_number: int
     width: int
@@ -45,6 +53,7 @@ class PageResult(BaseModel):
     dpi: int | None
     source: Literal["text_layer", "ocr", "empty"]
     regions: list[Region]
+    preprocessing: Preprocessing | None = None
     tables: list[dict[str, object]] = Field(default_factory=list)
 
     @property

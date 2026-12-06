@@ -1,12 +1,15 @@
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image
 
 from docuvision.pipeline.page import process_image, process_pdf_page
 from docuvision.pipeline.pdf import choose_dpi
 from docuvision.pipeline.script import detect_script, languages_for
+from docuvision.vision.preprocess import PreprocessConfig
 from tests.fakes import FakeOcr
-from tests.files import image_bytes, pdf_bytes, text_pdf_bytes
+from tests.files import image_bytes, pdf_bytes, skewed, text_page, text_pdf_bytes
 
 
 def write(tmp_path: Path, data: bytes, name: str = "doc.pdf") -> Path:
@@ -116,3 +119,69 @@ def test_detect_script(text: str, script: str) -> None:
 
 def test_languages_for_scripts() -> None:
     assert languages_for({"gujarati", "latin", "unknown"}) == ["en", "gu"]
+
+
+def save_png(tmp_path: Path, image: Image.Image) -> Path:
+    path = tmp_path / "scan.png"
+    image.save(path)
+    return path
+
+
+def test_crooked_scan_is_straightened_before_ocr_and_stored_straight(tmp_path: Path) -> None:
+    crooked = skewed(text_page(), 5.0)
+    ocr = FakeOcr()
+
+    output = process_image(
+        save_png(tmp_path, crooked),
+        max_pixels=10**8,
+        ocr=ocr,
+        preprocess_config=PreprocessConfig(steps=("deskew",)),
+    )
+
+    preprocessing = output.result.preprocessing
+    assert preprocessing is not None
+    assert preprocessing.steps == ["deskew"]
+    assert preprocessing.deskew_angle == pytest.approx(-5.0, abs=0.3)
+    # OCR saw the straightened page, and that page is what gets stored and measured.
+    assert ocr.images[0].size == output.image.size
+    assert (output.result.width, output.result.height) == output.image.size
+    assert output.image.width > crooked.width
+    assert {"load", "deskew", "ocr"} <= set(output.timings)
+
+
+def test_binarized_image_feeds_ocr_but_colour_image_is_kept(tmp_path: Path) -> None:
+    ocr = FakeOcr()
+
+    output = process_image(
+        save_png(tmp_path, text_page(ink=60)),
+        max_pixels=10**8,
+        ocr=ocr,
+        preprocess_config=PreprocessConfig(steps=("binarize",)),
+    )
+
+    assert set(np.unique(np.asarray(ocr.images[0]))) <= {0, 255}
+    assert 60 in np.unique(np.asarray(output.image))
+    assert output.result.preprocessing is not None
+    assert output.result.preprocessing.steps == ["binarize"]
+
+
+def test_without_preprocessing_the_page_has_no_preprocessing_record(tmp_path: Path) -> None:
+    output = process_image(save_png(tmp_path, text_page()), max_pixels=10**8, ocr=FakeOcr())
+
+    assert output.result.preprocessing is None
+
+
+def test_text_layer_pages_are_never_preprocessed(tmp_path: Path) -> None:
+    path = write(tmp_path, text_pdf_bytes([["Invoice No: INV-42", "Total: 1,350.00"]]))
+
+    output = process_pdf_page(
+        path,
+        1,
+        dpi=100,
+        max_pixels=10**8,
+        ocr=FakeOcr(),
+        preprocess_config=PreprocessConfig(steps=("deskew", "binarize")),
+    )
+
+    assert output.result.preprocessing is None
+    assert "deskew" not in output.timings

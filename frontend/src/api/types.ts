@@ -84,6 +84,13 @@ export interface PageResult {
   dpi: number | null
   source: 'text_layer' | 'ocr' | 'empty'
   regions: Region[]
+  preprocessing?: Preprocessing | null
+}
+
+export interface Preprocessing {
+  steps: string[]
+  /** Degrees rotated counter-clockwise to straighten the page. */
+  deskew_angle: number
 }
 
 export interface PageDetail {

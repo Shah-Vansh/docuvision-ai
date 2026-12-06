@@ -23,6 +23,7 @@ from docuvision.pipeline import PIPELINE_VERSION
 from docuvision.pipeline.page import PageOutput, process_image, process_pdf_page
 from docuvision.pipeline.schemas import Script
 from docuvision.pipeline.script import languages_for
+from docuvision.vision.preprocess import PreprocessConfig
 
 logger = get_logger(__name__)
 
@@ -49,6 +50,10 @@ class DocumentProcessor:
         self._storage = storage
         self._settings = settings
         self._ocr = ocr
+        self._preprocess = PreprocessConfig(
+            steps=tuple(settings.preprocess_steps),
+            binarize_method=settings.preprocess_binarize,
+        )
 
     # ------------------------------------------------------------------ processing
 
@@ -165,8 +170,14 @@ class DocumentProcessor:
                 dpi=settings.render_dpi,
                 max_pixels=settings.max_image_pixels,
                 ocr=self._ocr,
+                preprocess_config=self._preprocess,
             )
-        return process_image(source, max_pixels=settings.max_image_pixels, ocr=self._ocr)
+        return process_image(
+            source,
+            max_pixels=settings.max_image_pixels,
+            ocr=self._ocr,
+            preprocess_config=self._preprocess,
+        )
 
     def _save_image(self, image: Image.Image, key: str) -> None:
         temp = self._storage.new_temp_path()

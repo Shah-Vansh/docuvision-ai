@@ -1,7 +1,7 @@
-"""Pipeline v0 for one page: render, then digital text if present, otherwise OCR.
+"""Pipeline for one page: render, then digital text if present, otherwise preprocess + OCR.
 
-Layout regions, deskew, script-specific recognisers and handwriting arrive in later
-phases; until then each page has a single region holding all of its lines.
+Layout regions, script-specific recognisers and handwriting arrive in later phases; until
+then each page has a single region holding all of its lines.
 """
 
 import time
@@ -15,8 +15,18 @@ from PIL import Image, ImageOps
 
 from docuvision.ocr.engine import OcrEngine
 from docuvision.pipeline.pdf import TextChar, render_page
-from docuvision.pipeline.schemas import Box, Line, PageResult, Region, Script, Word, union_box
+from docuvision.pipeline.schemas import (
+    Box,
+    Line,
+    PageResult,
+    Preprocessing,
+    Region,
+    Script,
+    Word,
+    union_box,
+)
 from docuvision.pipeline.script import detect_script
+from docuvision.vision.preprocess import PreprocessConfig, preprocess
 
 
 @dataclass
@@ -47,39 +57,66 @@ class _Timer:
 
 
 def process_pdf_page(
-    path: Path, page_number: int, *, dpi: int, max_pixels: int, ocr: OcrEngine
+    path: Path,
+    page_number: int,
+    *,
+    dpi: int,
+    max_pixels: int,
+    ocr: OcrEngine,
+    preprocess_config: PreprocessConfig | None = None,
 ) -> PageOutput:
     timer = _Timer()
     with timer.stage("render"):
         rendered = render_page(path, page_number, dpi=dpi, max_pixels=max_pixels)
 
     if rendered.has_text_layer:
+        # Text-layer boxes come from PDF coordinates, so the rendered image stays as is.
         with timer.stage("text_layer"):
             lines = lines_from_text_layer(rendered.chars)
-        source = "text_layer"
-    else:
-        with timer.stage("ocr"):
-            lines = _ocr_lines(rendered.image, ocr)
-        source = "ocr"
+        result = build_page_result(
+            page_number, rendered.image, rendered.dpi, lines, "text_layer", kind_digital=True
+        )
+        return PageOutput(result, rendered.image, True, timer.timings)
 
-    result = build_page_result(
-        page_number,
-        rendered.image,
-        rendered.dpi,
-        lines,
-        source,
-        kind_digital=rendered.has_text_layer,
-    )
-    return PageOutput(result, rendered.image, rendered.has_text_layer, timer.timings)
+    return _ocr_page(page_number, rendered.image, rendered.dpi, ocr, preprocess_config, timer)
 
 
-def process_image(path: Path, *, max_pixels: int, ocr: OcrEngine) -> PageOutput:
+def process_image(
+    path: Path,
+    *,
+    max_pixels: int,
+    ocr: OcrEngine,
+    preprocess_config: PreprocessConfig | None = None,
+) -> PageOutput:
     timer = _Timer()
     with timer.stage("load"):
         image, dpi = load_image(path, max_pixels)
+    return _ocr_page(1, image, dpi, ocr, preprocess_config, timer)
+
+
+def _ocr_page(
+    page_number: int,
+    image: Image.Image,
+    dpi: int | None,
+    ocr: OcrEngine,
+    config: PreprocessConfig | None,
+    timer: _Timer,
+) -> PageOutput:
+    """Preprocess (if configured), then OCR. The corrected image is the one stored, so the
+    OCR boxes line up with what the user sees."""
+    preprocessing: Preprocessing | None = None
+    ocr_input = image
+    if config is not None and config.steps:
+        prepared = preprocess(image, config, dpi=dpi)
+        image, ocr_input = prepared.image, prepared.ocr_image
+        timer.timings.update(prepared.timings)
+        preprocessing = Preprocessing(
+            steps=list(prepared.applied), deskew_angle=prepared.deskew_angle
+        )
     with timer.stage("ocr"):
-        lines = _ocr_lines(image, ocr)
-    result = build_page_result(1, image, dpi, lines, "ocr", kind_digital=False)
+        lines = _ocr_lines(ocr_input, ocr)
+    result = build_page_result(page_number, image, dpi, lines, "ocr", kind_digital=False)
+    result.preprocessing = preprocessing
     return PageOutput(result, image, False, timer.timings)
 
 

@@ -22,6 +22,16 @@ def test_cors_origins_accepts_comma_separated_string() -> None:
     assert settings.cors_origins == ["http://a.test", "http://b.test"]
 
 
+def test_preprocess_steps_accept_comma_separated_string() -> None:
+    assert make_settings(preprocess_steps="deskew, binarize").preprocess_steps == [
+        "deskew",
+        "binarize",
+    ]
+    assert make_settings(preprocess_steps="").preprocess_steps == []
+    with pytest.raises(ValidationError, match="preprocess_steps"):
+        make_settings(preprocess_steps="deskew,sharpen")
+
+
 def test_relative_paths_resolve_from_project_root(tmp_path: Path) -> None:
     settings = make_settings(storage_root="var/storage", data_root=str(tmp_path))
     assert settings.storage_root == PROJECT_ROOT / "var" / "storage"

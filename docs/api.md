@@ -91,8 +91,8 @@ Notes:
 - Every endpoint except upload accepts request bodies of at most 1 MB.
 - `GET /documents/{id}/pages/{n}` returns the page status, size, DPI, whether it had a
   text layer, per-stage timings in milliseconds and `result` (regions, lines and words with
-  pixel boxes in the page image, confidence, script and source). `404` until the page has
-  been processed.
+  pixel boxes in the page image, confidence, script and source, plus the preprocessing
+  steps applied before OCR). `404` until the page has been processed.
 - `GET /documents/{id}/pages/{n}/image` returns the processed page as JPEG; result boxes use
   its pixel coordinates.
 - Document status moves `queued → processing → completed`, `partial` (some pages failed,

@@ -21,9 +21,11 @@ class FakeOcr:
         )
         self.fail_calls = fail_calls or set()
         self.calls = 0
+        self.images: list[Image.Image] = []
 
     def recognize(self, image: Image.Image) -> list[OcrLine]:
         self.calls += 1
+        self.images.append(image)
         if self.calls in self.fail_calls:
             raise RuntimeError("simulated OCR failure")
         return list(self.lines)

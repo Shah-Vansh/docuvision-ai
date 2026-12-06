@@ -8,7 +8,7 @@ which is how containers and production configure the application.
 from enum import StrEnum
 from functools import lru_cache
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -18,6 +18,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[4]
 ENV_FILE = PROJECT_ROOT / ".env"
 MIN_JWT_SECRET_LENGTH = 32
 API_PREFIX = "/api/v1"
+
+# Preprocessing option names (implemented in docuvision.vision.preprocess).
+PreprocessStep = Literal["deskew", "denoise", "contrast", "binarize"]
+BinarizeMethod = Literal["sauvola", "otsu", "adaptive"]
 
 
 class Environment(StrEnum):
@@ -74,6 +78,10 @@ class Settings(DatabaseSettings):
     # Worker and pipeline.
     render_dpi: int = Field(default=200, ge=72, le=600)
     ocr_threads: int = Field(default=4, ge=1, le=64)
+    # Clean-up before OCR, comma-separated: deskew, denoise, contrast, binarize.
+    # Empty means none. Steps always run in that order.
+    preprocess_steps: Annotated[list[PreprocessStep], NoDecode] = ["deskew"]
+    preprocess_binarize: BinarizeMethod = "sauvola"
     worker_poll_seconds: float = Field(default=1.0, gt=0)
     job_heartbeat_seconds: float = Field(default=15.0, gt=0)
     # A running job without a heartbeat for this long is treated as crashed.
@@ -104,11 +112,11 @@ class Settings(DatabaseSettings):
             raise ValueError(f"JWT_SECRET must be at least {MIN_JWT_SECRET_LENGTH} characters")
         return value
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "preprocess_steps", mode="before")
     @classmethod
-    def _split_origins(cls, value: object) -> object:
+    def _split_comma_list(cls, value: object) -> object:
         if isinstance(value, str):
-            return [origin.strip() for origin in value.split(",") if origin.strip()]
+            return [item.strip() for item in value.split(",") if item.strip()]
         return value
 
     @field_validator("log_level")

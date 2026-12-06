@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { ApiError } from '../api/client'
 import { fetchPageImage, getPage } from '../api/endpoints'
 import type { Line } from '../api/types'
+import { formatPreprocessing } from '../format'
 
 interface Props {
   documentId: string
@@ -72,6 +73,7 @@ export function PageViewer({ documentId, pageNumber, waiting }: Props) {
           {result?.source === 'text_layer' && 'Read from the PDF text layer.'}
           {result?.source === 'ocr' && 'Read with OCR.'}
           {result?.source === 'empty' && 'No text found on this page.'}{' '}
+          {formatPreprocessing(result?.preprocessing)}
           {formatTimings(page.data.timings)}
         </p>
         <ol className="lines">

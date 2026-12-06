@@ -2,8 +2,9 @@
 
 import io
 
+import numpy as np
 import pypdfium2 as pdfium
-from PIL import Image
+from PIL import Image, ImageDraw
 
 
 def pdf_bytes(pages: int = 1) -> bytes:
@@ -62,3 +63,23 @@ def text_pdf_bytes(pages: list[list[str]], rotate: int = 0) -> bytes:
         xref,
     )
     return bytes(out)
+
+
+def text_page(size: tuple[int, int] = (1000, 1300), ink: int = 0, paper: int = 255) -> Image.Image:
+    """A page whose rows of word-like blocks stand in for text lines: no fonts needed, so
+    preprocessing tests behave the same on every OS."""
+    page = Image.new("L", size, paper)
+    draw = ImageDraw.Draw(page)
+    rng = np.random.default_rng(7)
+    for top in range(120, size[1] - 150, 55):
+        x = 90
+        while x < size[0] - 160:
+            width = int(rng.integers(40, 140))
+            draw.rectangle((x, top, x + width, top + 22), fill=ink)
+            x += width + int(rng.integers(18, 30))
+    return page.convert("RGB")
+
+
+def skewed(page: Image.Image, degrees: float) -> Image.Image:
+    """Rotate counter-clockwise like a crooked scan, keeping the paper white."""
+    return page.rotate(degrees, resample=Image.Resampling.BILINEAR, expand=True, fillcolor="white")

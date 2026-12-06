@@ -221,9 +221,14 @@ users ─┬─< documents ─┬─< pages
       ]
     }
   ],
+  "preprocessing": {"steps": ["deskew"], "deskew_angle": -1.8},
   "tables": [{"region_id": "r7", "rows": 5, "cols": 4, "cells": []}]
 }
 ```
+
+`preprocessing` lists the clean-up steps applied before OCR (absent for text-layer pages).
+Boxes refer to the stored page image, which is the straightened one when the page was
+deskewed.
 
 The exact schema is defined as Pydantic models in `pipeline/` and versioned with
 `pipeline_version`.
