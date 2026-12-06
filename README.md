@@ -102,11 +102,19 @@ In containers and production the same names are set as real environment variable
 ```bash
 cd backend
 uv sync                       # creates .venv with Python 3.12 and all dependencies
+uv run alembic upgrade head   # create or update the database schema
 uv run pytest                 # tests (integration tests need TEST_DATABASE_URL)
 uv run uvicorn docuvision.main:create_app --factory --reload
 ```
 
 API docs: http://localhost:8000/api/v1/docs
+
+Schema changes: edit the models, then generate and review a migration:
+
+```bash
+uv run alembic revision --autogenerate -m "describe the change"
+uv run alembic upgrade head
+```
 
 ### Quality checks
 

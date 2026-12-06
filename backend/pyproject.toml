@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Intelligent document understanding platform: API and processing worker"
 requires-python = ">=3.12,<3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.165.2",
     "pydantic>=2.14.4",
@@ -75,3 +76,16 @@ markers = [
   "integration: needs a PostgreSQL test database",
   "models: needs real model files (not run in CI)",
 ]
+
+# ---------------------------------------------------------------- Alembic
+[tool.alembic]
+script_location = "%(here)s/migrations"
+file_template = "%%(year)d%%(month).2d%%(day).2d_%%(rev)s_%%(slug)s"
+prepend_sys_path = ["src"]
+output_encoding = "utf-8"
+
+[[tool.alembic.post_write_hooks]]
+name = "ruff_format"
+type = "module"
+module = "ruff"
+options = "format REVISION_SCRIPT_FILENAME"
