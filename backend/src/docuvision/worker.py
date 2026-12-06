@@ -26,6 +26,7 @@ from docuvision.core.storage import LocalStorage, Storage
 from docuvision.documents.processing import DocumentProcessor, SourceFileMissingError
 from docuvision.jobs.queue import ClaimedJob, JobQueue
 from docuvision.ocr.engine import OcrEngine, RapidOcrEngine
+from docuvision.vision.orientation import OrientationModel
 
 logger = get_logger(__name__)
 
@@ -44,6 +45,7 @@ class Worker:
         database: Database | None = None,
         storage: Storage | None = None,
         ocr: OcrEngine | None = None,
+        orientation: OrientationModel | None = None,
         worker_id: str | None = None,
     ) -> None:
         self.settings = settings
@@ -55,6 +57,7 @@ class Worker:
             storage,
             settings,
             ocr or RapidOcrEngine(threads=settings.ocr_threads),
+            orientation,
         )
 
     async def run_once(self) -> bool:

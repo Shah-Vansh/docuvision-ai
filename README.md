@@ -108,6 +108,7 @@ In containers and production the same names are set as real environment variable
 cd backend
 uv sync                       # creates .venv with Python 3.12 and all dependencies
 uv run alembic upgrade head   # create or update the database schema
+uv run python -m docuvision.inference.fetch   # download model weights (checked against models/*/card.yaml)
 uv run pytest                 # tests (integration tests need TEST_DATABASE_URL)
 uv run uvicorn docuvision.main:create_app --factory --reload   # API
 uv run python -m docuvision.worker                             # worker (second terminal)

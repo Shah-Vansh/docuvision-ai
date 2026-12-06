@@ -20,7 +20,7 @@ MIN_JWT_SECRET_LENGTH = 32
 API_PREFIX = "/api/v1"
 
 # Preprocessing option names (implemented in docuvision.vision.preprocess).
-PreprocessStep = Literal["deskew", "denoise", "contrast", "binarize"]
+PreprocessStep = Literal["perspective", "orient", "deskew", "denoise", "contrast", "binarize"]
 BinarizeMethod = Literal["sauvola", "otsu", "adaptive"]
 
 
@@ -78,9 +78,10 @@ class Settings(DatabaseSettings):
     # Worker and pipeline.
     render_dpi: int = Field(default=200, ge=72, le=600)
     ocr_threads: int = Field(default=4, ge=1, le=64)
-    # Clean-up before OCR, comma-separated: deskew, denoise, contrast, binarize.
-    # Empty means none. Steps always run in that order.
-    preprocess_steps: Annotated[list[PreprocessStep], NoDecode] = ["deskew"]
+    # Clean-up before OCR, comma-separated: perspective, orient, deskew, denoise, contrast,
+    # binarize. Empty means none. Steps always run in that order. `orient` needs the
+    # doc-orientation model (python -m docuvision.inference.fetch).
+    preprocess_steps: Annotated[list[PreprocessStep], NoDecode] = ["orient", "deskew"]
     preprocess_binarize: BinarizeMethod = "sauvola"
     worker_poll_seconds: float = Field(default=1.0, gt=0)
     job_heartbeat_seconds: float = Field(default=15.0, gt=0)

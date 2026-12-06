@@ -1,0 +1,29 @@
+# Model card. Tracked in git; the weights file is not (fetch it, see models/README.md).
+name: doc-orientation
+version: 1.0.0
+task: Whole-page orientation classification (0, 90, 180, 270 degrees)
+architecture: PP-LCNet x1.0 image classifier
+trained_by: PaddlePaddle (used as published, not fine-tuned)
+license: Apache-2.0
+
+file: model.onnx
+sha256: "af9a0a4f317ff0709ce752067807f819cb15d883f8ecad89f28df1c6ee2d9c92"
+size_bytes: 6788069
+source:
+  repository: PaddlePaddle/PP-LCNet_x1_0_doc_ori_onnx
+  revision: "7330ab7039123e46af2dc03154b9969aa412c61d"
+  url: https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori_onnx/resolve/7330ab7039123e46af2dc03154b9969aa412c61d/inference.onnx
+
+input:
+  # From the model's inference.yml: resize short side to 256, centre-crop 224,
+  # scale to 0..1, normalise with ImageNet mean/std, CHW float32, batch first.
+  resize_short: 256
+  crop: 224
+  mean: [0.485, 0.456, 0.406]
+  std: [0.229, 0.224, 0.225]
+# Clockwise rotation the page shows; turn it back by the same amount to fix it.
+labels: ["0", "90", "180", "270"]
+
+metrics:
+  published: Top-1 accuracy 99.06% on PaddleX's internal document set (publisher's figure)
+  ours: Measured in Phase 2 (docs/reports), on English, Hindi and Gujarati pages

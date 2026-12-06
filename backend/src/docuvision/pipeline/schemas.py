@@ -42,6 +42,8 @@ class Preprocessing(BaseModel):
     """Clean-up applied before OCR. Absent for pages read from the PDF text layer."""
 
     steps: list[str]
+    # Clockwise rotation (0, 90, 180, 270) the page arrived with and was turned back from.
+    rotation: int = 0
     # Degrees the page was rotated counter-clockwise to straighten it (0 if not deskewed).
     deskew_angle: float = 0.0
 

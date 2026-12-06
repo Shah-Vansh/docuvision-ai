@@ -26,6 +26,7 @@ from docuvision.pipeline.schemas import (
     union_box,
 )
 from docuvision.pipeline.script import detect_script
+from docuvision.vision.orientation import OrientationModel
 from docuvision.vision.preprocess import PreprocessConfig, preprocess
 
 
@@ -64,6 +65,7 @@ def process_pdf_page(
     max_pixels: int,
     ocr: OcrEngine,
     preprocess_config: PreprocessConfig | None = None,
+    orientation_model: OrientationModel | None = None,
 ) -> PageOutput:
     timer = _Timer()
     with timer.stage("render"):
@@ -78,7 +80,15 @@ def process_pdf_page(
         )
         return PageOutput(result, rendered.image, True, timer.timings)
 
-    return _ocr_page(page_number, rendered.image, rendered.dpi, ocr, preprocess_config, timer)
+    return _ocr_page(
+        page_number,
+        rendered.image,
+        rendered.dpi,
+        ocr,
+        preprocess_config,
+        orientation_model,
+        timer,
+    )
 
 
 def process_image(
@@ -87,11 +97,12 @@ def process_image(
     max_pixels: int,
     ocr: OcrEngine,
     preprocess_config: PreprocessConfig | None = None,
+    orientation_model: OrientationModel | None = None,
 ) -> PageOutput:
     timer = _Timer()
     with timer.stage("load"):
         image, dpi = load_image(path, max_pixels)
-    return _ocr_page(1, image, dpi, ocr, preprocess_config, timer)
+    return _ocr_page(1, image, dpi, ocr, preprocess_config, orientation_model, timer)
 
 
 def _ocr_page(
@@ -100,6 +111,7 @@ def _ocr_page(
     dpi: int | None,
     ocr: OcrEngine,
     config: PreprocessConfig | None,
+    orientation_model: OrientationModel | None,
     timer: _Timer,
 ) -> PageOutput:
     """Preprocess (if configured), then OCR. The corrected image is the one stored, so the
@@ -107,11 +119,13 @@ def _ocr_page(
     preprocessing: Preprocessing | None = None
     ocr_input = image
     if config is not None and config.steps:
-        prepared = preprocess(image, config, dpi=dpi)
+        prepared = preprocess(image, config, dpi=dpi, orientation_model=orientation_model)
         image, ocr_input = prepared.image, prepared.ocr_image
         timer.timings.update(prepared.timings)
         preprocessing = Preprocessing(
-            steps=list(prepared.applied), deskew_angle=prepared.deskew_angle
+            steps=list(prepared.applied),
+            rotation=prepared.rotation,
+            deskew_angle=prepared.deskew_angle,
         )
     with timer.stage("ocr"):
         lines = _ocr_lines(ocr_input, ocr)

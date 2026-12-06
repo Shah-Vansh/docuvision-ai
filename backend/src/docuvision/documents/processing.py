@@ -18,16 +18,19 @@ from docuvision.core.config import Settings
 from docuvision.core.logging import get_logger
 from docuvision.core.storage import Storage
 from docuvision.documents.models import Document, Page
+from docuvision.inference.registry import verified_weights
 from docuvision.ocr.engine import OcrEngine
 from docuvision.pipeline import PIPELINE_VERSION
 from docuvision.pipeline.page import PageOutput, process_image, process_pdf_page
 from docuvision.pipeline.schemas import Script
 from docuvision.pipeline.script import languages_for
+from docuvision.vision.orientation import OnnxOrientationClassifier, OrientationModel
 from docuvision.vision.preprocess import PreprocessConfig
 
 logger = get_logger(__name__)
 
 PAGE_IMAGE_QUALITY = 85
+ORIENTATION_MODEL = "doc-orientation"
 
 
 class SourceFileMissingError(Exception):
@@ -38,6 +41,12 @@ def page_image_key(document_id: uuid.UUID, page_number: int) -> str:
     return f"pages/{document_id.hex}/{page_number:04d}.jpg"
 
 
+def load_orientation_model(settings: Settings) -> OnnxOrientationClassifier:
+    """Checks the weights against their card now (fail fast); loads them on first use."""
+    _, path = verified_weights(settings.models_root, ORIENTATION_MODEL)
+    return OnnxOrientationClassifier(path, threads=settings.ocr_threads)
+
+
 class DocumentProcessor:
     def __init__(
         self,
@@ -45,6 +54,7 @@ class DocumentProcessor:
         storage: Storage,
         settings: Settings,
         ocr: OcrEngine,
+        orientation: OrientationModel | None = None,
     ) -> None:
         self._sessions = session_factory
         self._storage = storage
@@ -54,6 +64,9 @@ class DocumentProcessor:
             steps=tuple(settings.preprocess_steps),
             binarize_method=settings.preprocess_binarize,
         )
+        if orientation is None and "orient" in settings.preprocess_steps:
+            orientation = load_orientation_model(settings)
+        self._orientation = orientation
 
     # ------------------------------------------------------------------ processing
 
@@ -171,12 +184,14 @@ class DocumentProcessor:
                 max_pixels=settings.max_image_pixels,
                 ocr=self._ocr,
                 preprocess_config=self._preprocess,
+                orientation_model=self._orientation,
             )
         return process_image(
             source,
             max_pixels=settings.max_image_pixels,
             ocr=self._ocr,
             preprocess_config=self._preprocess,
+            orientation_model=self._orientation,
         )
 
     def _save_image(self, image: Image.Image, key: str) -> None:

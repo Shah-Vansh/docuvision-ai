@@ -16,6 +16,7 @@ dependencies = [
     "pyjwt>=2.15.1",
     "pypdfium2>=5.15.2",
     "python-multipart>=0.0.34",
+    "pyyaml>=6.0.4",
     "rapidocr>=3.10.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
@@ -38,6 +39,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 # ---------------------------------------------------------------- Ruff
@@ -73,7 +75,7 @@ packages = ["docuvision"]
 
 [[tool.mypy.overrides]]
 # Ships without type information.
-module = ["pypdfium2", "pypdfium2.*"]
+module = ["pypdfium2", "pypdfium2.*", "onnxruntime", "onnxruntime.*"]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

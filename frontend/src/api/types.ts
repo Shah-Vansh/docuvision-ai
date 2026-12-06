@@ -89,6 +89,8 @@ export interface PageResult {
 
 export interface Preprocessing {
   steps: string[]
+  /** Clockwise rotation (0, 90, 180, 270) the page arrived with and was turned back from. */
+  rotation: number
   /** Degrees rotated counter-clockwise to straighten the page. */
   deskew_angle: number
 }

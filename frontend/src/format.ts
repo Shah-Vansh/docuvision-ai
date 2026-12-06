@@ -11,6 +11,7 @@ export function formatDate(iso: string): string {
 }
 
 const STEP_LABELS: Record<string, string> = {
+  perspective: 'photo flattened',
   denoise: 'noise removed',
   contrast: 'contrast enhanced',
   binarize: 'binarized for OCR',
@@ -21,7 +22,11 @@ export function formatPreprocessing(preprocessing: Preprocessing | null | undefi
   const parts = preprocessing.steps.map((step) =>
     step === 'deskew'
       ? `straightened by ${Math.abs(preprocessing.deskew_angle).toFixed(1)}°`
-      : (STEP_LABELS[step] ?? step),
+      : step === 'orient'
+        ? preprocessing.rotation === 180
+          ? 'turned upright (was upside down)'
+          : `turned upright (was rotated ${preprocessing.rotation}°)`
+        : (STEP_LABELS[step] ?? step),
   )
   if (parts.length === 0) return ''
   const sentence = parts.join(', ')

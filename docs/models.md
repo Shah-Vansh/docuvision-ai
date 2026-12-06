@@ -18,8 +18,8 @@ Results sections are filled only with measured numbers, stating dataset, split a
 | Stage | Production choice | Trained by us | Alternatives considered |
 |---|---|---|---|
 | PDF input | pypdfium2 text layer + rendering | — | PyMuPDF (AGPL), pdf2image (Poppler) |
-| Orientation | PP-LCNet document orientation classifier (ONNX) | — | Tesseract OSD (weak on Indic scripts) |
-| Preprocessing | OpenCV: deskew, denoise, binarize, perspective | — | UVDoc dewarping (optional later) |
+| Orientation | PP-LCNet document orientation classifier (ONNX) + Devanagari headline check for 0 vs 180 | — | Tesseract OSD (weak on Indic scripts), text-line 0/180 classifier (inverted on Hindi in our test) |
+| Preprocessing | OpenCV: perspective, deskew (projection profile), denoise, CLAHE, binarize (Sauvola/Otsu/adaptive) | — | UVDoc dewarping (optional later) |
 | Layout | Small YOLO (latest Ultralytics), our class set | ✅ | IndicDLP YOLOv10x (baseline/teacher), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
 | Script identification | MobileNetV3-small classifier: Latin / Devanagari / Gujarati | ✅ | Unicode-based detection after OCR (circular) |
 | Text detection | PP-OCRv5 detection (DBNet) via RapidOCR | — | CRAFT, EAST |

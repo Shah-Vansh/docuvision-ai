@@ -66,7 +66,14 @@ def test_photometric_steps_feed_ocr_only_and_run_in_fixed_order() -> None:
     assert result.image.size == page.size
     assert np.array_equal(np.asarray(result.image), np.asarray(page))
     assert set(np.unique(np.asarray(result.ocr_image))) <= {0, 255}
-    assert list(ALL_STEPS) == ["deskew", "denoise", "contrast", "binarize"]
+    assert list(ALL_STEPS) == [
+        "perspective",
+        "orient",
+        "deskew",
+        "denoise",
+        "contrast",
+        "binarize",
+    ]
 
 
 def shadowed_page() -> np.ndarray:

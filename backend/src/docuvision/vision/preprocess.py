@@ -2,8 +2,8 @@
 
 Two kinds of step:
 
-- **Geometric** steps (deskew) change where things are. Their output becomes the stored
-  page image, so OCR boxes line up with what the user sees.
+- **Geometric** steps (perspective, orient, deskew) change where things are. Their output
+  becomes the stored page image, so OCR boxes line up with what the user sees.
 - **Photometric** steps (denoise, contrast, binarize) only change pixel values. They feed
   OCR but are never shown, because a binarized page is unpleasant to read.
 
@@ -22,10 +22,12 @@ from numpy.typing import NDArray
 from PIL import Image
 
 from docuvision.core.config import BinarizeMethod, PreprocessStep
+from docuvision.vision.orientation import OrientationModel, Rotation, detect_orientation, turn_back
+from docuvision.vision.perspective import find_page_quad, warp_page
 
 # Execution order, whatever order the configuration lists the steps in.
 ALL_STEPS: tuple[PreprocessStep, ...] = get_args(PreprocessStep)
-GEOMETRIC_STEPS: frozenset[PreprocessStep] = frozenset({"deskew"})
+GEOMETRIC_STEPS: frozenset[PreprocessStep] = frozenset({"perspective", "orient", "deskew"})
 
 Gray = NDArray[np.uint8]
 
@@ -53,18 +55,43 @@ class PreprocessResult:
     image: Image.Image  # RGB after geometric steps: stored and used for coordinates
     ocr_image: Image.Image  # same geometry, after photometric steps: fed to OCR
     applied: list[PreprocessStep] = field(default_factory=list)
+    rotation: Rotation = 0  # clockwise rotation found by `orient` and turned back
     deskew_angle: float = 0.0  # degrees rotated counter-clockwise to straighten the page
     timings: dict[str, int] = field(default_factory=dict)
 
 
 def preprocess(
-    image: Image.Image, config: PreprocessConfig, *, dpi: int | None = None
+    image: Image.Image,
+    config: PreprocessConfig,
+    *,
+    dpi: int | None = None,
+    orientation_model: OrientationModel | None = None,
 ) -> PreprocessResult:
     rgb = np.asarray(image.convert("RGB"))
     result_applied: list[PreprocessStep] = []
     timings: dict[str, int] = {}
+    rotation: Rotation = 0
     deskew_angle = 0.0
     wanted = set(config.steps)
+    if "orient" in wanted and orientation_model is None:
+        raise ValueError("the 'orient' step needs an orientation model")
+
+    if "perspective" in wanted:
+        start = time.perf_counter()
+        quad = find_page_quad(to_gray(rgb))
+        if quad is not None:
+            rgb = warp_page(rgb, quad)
+            result_applied.append("perspective")
+        timings["perspective"] = _ms(start)
+
+    if "orient" in wanted and orientation_model is not None:
+        start = time.perf_counter()
+        decision = detect_orientation(Image.fromarray(rgb), orientation_model)
+        if decision.rotation:
+            rgb = np.asarray(turn_back(Image.fromarray(rgb), decision.rotation))
+            rotation = decision.rotation
+            result_applied.append("orient")
+        timings["orient"] = _ms(start)
 
     if "deskew" in wanted:
         start = time.perf_counter()
@@ -78,7 +105,9 @@ def preprocess(
     corrected = Image.fromarray(rgb)
     photometric = [s for s in ALL_STEPS if s in wanted and s not in GEOMETRIC_STEPS]
     if not photometric:
-        return PreprocessResult(corrected, corrected, result_applied, deskew_angle, timings)
+        return PreprocessResult(
+            corrected, corrected, result_applied, rotation, deskew_angle, timings
+        )
 
     gray = to_gray(rgb)
     for step in photometric:
@@ -92,7 +121,7 @@ def preprocess(
         result_applied.append(step)
         timings[step] = _ms(start)
     ocr_image = Image.fromarray(gray).convert("RGB")
-    return PreprocessResult(corrected, ocr_image, result_applied, deskew_angle, timings)
+    return PreprocessResult(corrected, ocr_image, result_applied, rotation, deskew_angle, timings)
 
 
 # ---------------------------------------------------------------- geometric
