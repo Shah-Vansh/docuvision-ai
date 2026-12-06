@@ -28,6 +28,7 @@ from docuvision.documents.exceptions import (
     DocumentNotFoundError,
     EmptyFileError,
     FileTooLargeError,
+    PageNotFoundError,
 )
 from docuvision.documents.inspection import SNIFF_BYTES, FileKind, count_pages, detect_kind
 from docuvision.documents.models import Document, Page
@@ -236,6 +237,24 @@ class DocumentService:
         if not path.is_file():
             logger.error("document_file_missing", document_id=str(document.id))
             raise DocumentNotFoundError()
+        return path
+
+    async def get_page(self, owner: User, document_id: uuid.UUID, page_number: int) -> Page:
+        document = await self.get(owner, document_id)
+        page = await self._session.scalar(
+            select(Page).where(Page.document_id == document.id, Page.page_number == page_number)
+        )
+        if page is None:
+            raise PageNotFoundError()
+        return page
+
+    def page_image_path(self, page: Page) -> Path:
+        if page.image_key is None:
+            raise PageNotFoundError()
+        path = self._storage.path(page.image_key)
+        if not path.is_file():
+            logger.error("page_image_missing", page_id=str(page.id))
+            raise PageNotFoundError()
         return path
 
     # ------------------------------------------------------------------ deletion

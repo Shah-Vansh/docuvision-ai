@@ -173,6 +173,13 @@ Implemented in PostgreSQL ([decision 0003](decisions/0003-postgres-job-queue.md)
   multiple workers without code changes.
 - Heartbeats mark live jobs; jobs whose heartbeat expires are re-queued.
 - Failed attempts retry with exponential backoff up to `max_attempts`.
+- Implementation (`jobs/queue.py`, `worker.py`): each worker runs one job at a time and
+  sends a heartbeat every 15 s; every 60 s a worker re-queues jobs silent for 5 minutes.
+  Backoff is 30 s, 60 s, 120 s… capped at 15 minutes; recovery also counts as an attempt,
+  so a job that keeps crashing its worker ends `failed`. A missing source file fails at once.
+- Pipeline v0 (`pipeline/`): pages with a real text layer (10 or more characters) use it
+  directly; other pages and images go to PP-OCR (RapidOCR, the bundled PP-OCRv6 small
+  models). Every page is saved as soon as it finishes, so status polling shows progress.
 - The UI polls a lightweight status endpoint; SSE is used only for Q&A streaming.
 
 ## 10. Search and question answering

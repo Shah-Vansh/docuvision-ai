@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Request, UploadFile, status
+from fastapi import APIRouter, Depends, File, Path, Query, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
 from docuvision.auth.dependencies import CurrentUser
@@ -15,6 +15,7 @@ from docuvision.documents.schemas import (
     DocumentResponse,
     DocumentStatusResponse,
     JobResponse,
+    PageResponse,
     UploadResponse,
 )
 from docuvision.documents.service import DocumentFilters, DocumentService
@@ -120,6 +121,33 @@ async def download_document(
         # Always download, never render inline, and forbid content-type guessing.
         content_disposition_type="attachment",
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
+    )
+
+
+Page = Annotated[int, Path(ge=1, le=10_000, description="1-based page number")]
+
+
+@router.get("/{document_id}/pages/{page_number}", responses=_NOT_FOUND)
+async def get_page(
+    document_id: uuid.UUID, page_number: Page, user: CurrentUser, service: Service
+) -> PageResponse:
+    """The processing result of one page: lines with boxes, confidence, script and source."""
+    return PageResponse.model_validate(await service.get_page(user, document_id, page_number))
+
+
+@router.get(
+    "/{document_id}/pages/{page_number}/image",
+    response_class=FileResponse,
+    responses={**_NOT_FOUND, 200: {"description": "JPEG of the page as processed"}},
+)
+async def get_page_image(
+    document_id: uuid.UUID, page_number: Page, user: CurrentUser, service: Service
+) -> FileResponse:
+    page = await service.get_page(user, document_id, page_number)
+    return FileResponse(
+        service.page_image_path(page),
+        media_type="image/jpeg",
+        headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"},
     )
 
 

@@ -12,13 +12,8 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
-# Import every module that defines tables so their metadata is registered.
-from docuvision.auth import models as _auth_models  # noqa: F401
-from docuvision.core import audit as _audit_models  # noqa: F401
 from docuvision.core.config import DatabaseSettings
-from docuvision.core.db import Base
-from docuvision.documents import models as _document_models  # noqa: F401
-from docuvision.jobs import models as _job_models  # noqa: F401
+from docuvision.models import Base  # registers every table
 
 config = context.config
 target_metadata = Base.metadata

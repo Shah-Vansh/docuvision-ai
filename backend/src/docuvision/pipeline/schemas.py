@@ -1,0 +1,61 @@
+"""The page result stored in `pages.result` (versioned with PIPELINE_VERSION).
+
+Boxes are [x0, y0, x1, y1] in pixels of the stored page image, origin top-left.
+"""
+
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Box = tuple[int, int, int, int]
+Script = Literal["latin", "devanagari", "gujarati", "unknown"]
+TextSource = Literal["text_layer", "printed_ocr", "handwriting_ocr"]
+
+
+class Word(BaseModel):
+    text: str
+    bbox: Box
+    confidence: float = Field(ge=0, le=1)
+
+
+class Line(BaseModel):
+    text: str
+    bbox: Box
+    confidence: float = Field(ge=0, le=1)
+    source: TextSource
+    script: Script
+    words: list[Word] = Field(default_factory=list)
+
+
+class Region(BaseModel):
+    id: str
+    label: str
+    bbox: Box
+    confidence: float = Field(ge=0, le=1)
+    script: Script
+    kind: Literal["printed", "handwritten", "digital"]
+    reading_order: int
+    lines: list[Line]
+
+
+class PageResult(BaseModel):
+    page_number: int
+    width: int
+    height: int
+    dpi: int | None
+    source: Literal["text_layer", "ocr", "empty"]
+    regions: list[Region]
+    tables: list[dict[str, object]] = Field(default_factory=list)
+
+    @property
+    def text(self) -> str:
+        return "\n".join(line.text for region in self.regions for line in region.lines)
+
+
+def union_box(boxes: list[Box]) -> Box:
+    return (
+        min(b[0] for b in boxes),
+        min(b[1] for b in boxes),
+        max(b[2] for b in boxes),
+        max(b[3] for b in boxes),
+    )

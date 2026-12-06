@@ -20,6 +20,7 @@ from docuvision.documents.exceptions import (
     TooManyPagesError,
     UnsupportedFileTypeError,
 )
+from docuvision.pipeline.pdf import PDFIUM_LOCK
 
 # Enough bytes to recognise every supported signature.
 SNIFF_BYTES = 16
@@ -61,16 +62,17 @@ def count_pages(path: Path, kind: FileKind, *, max_pages: int, max_image_pixels:
 
 
 def _count_pdf_pages(path: Path, max_pages: int) -> int:
-    try:
-        pdf = pdfium.PdfDocument(path)
-    except pdfium.PdfiumError as exc:
-        if exc.err_code == pdfium_raw.FPDF_ERR_PASSWORD:
-            raise EncryptedPdfError() from exc
-        raise InvalidDocumentError() from exc
-    try:
-        pages = len(pdf)
-    finally:
-        pdf.close()
+    with PDFIUM_LOCK:
+        try:
+            pdf = pdfium.PdfDocument(path)
+        except pdfium.PdfiumError as exc:
+            if exc.err_code == pdfium_raw.FPDF_ERR_PASSWORD:
+                raise EncryptedPdfError() from exc
+            raise InvalidDocumentError() from exc
+        try:
+            pages = len(pdf)
+        finally:
+            pdf.close()
 
     if pages < 1:
         raise InvalidDocumentError("The PDF has no pages.")

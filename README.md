@@ -107,10 +107,15 @@ cd backend
 uv sync                       # creates .venv with Python 3.12 and all dependencies
 uv run alembic upgrade head   # create or update the database schema
 uv run pytest                 # tests (integration tests need TEST_DATABASE_URL)
-uv run uvicorn docuvision.main:create_app --factory --reload
+uv run uvicorn docuvision.main:create_app --factory --reload   # API
+uv run python -m docuvision.worker                             # worker (second terminal)
 ```
 
 API docs: http://localhost:8000/api/v1/docs
+
+The API accepts uploads; the worker processes them. Run both. Start more workers to
+process several documents in parallel. `uv run pytest -m "not models"` skips the tests that
+load real OCR models.
 
 Schema changes: edit the models, then generate and review a migration:
 

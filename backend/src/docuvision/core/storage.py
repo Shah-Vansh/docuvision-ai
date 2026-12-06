@@ -71,4 +71,10 @@ class LocalStorage:
         return self.path(key).is_file()
 
     def delete(self, key: str) -> None:
-        self.path(key).unlink(missing_ok=True)
+        target = self.path(key)
+        target.unlink(missing_ok=True)
+        # Remove a per-document folder (e.g. pages/<id>/) once it is empty; keep the
+        # top-level folders such as originals/.
+        folder = target.parent
+        if folder.parent != self.root and folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()

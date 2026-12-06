@@ -71,6 +71,14 @@ class Settings(DatabaseSettings):
     max_pages: int = Field(default=50, ge=1)
     max_image_pixels: int = Field(default=40_000_000, ge=1)
 
+    # Worker and pipeline.
+    render_dpi: int = Field(default=200, ge=72, le=600)
+    ocr_threads: int = Field(default=4, ge=1, le=64)
+    worker_poll_seconds: float = Field(default=1.0, gt=0)
+    job_heartbeat_seconds: float = Field(default=15.0, gt=0)
+    # A running job without a heartbeat for this long is treated as crashed.
+    job_stale_seconds: float = Field(default=300.0, gt=0)
+
     # Authentication. The secret signs access tokens; the app refuses to start without it.
     jwt_secret: SecretStr
     access_token_ttl_minutes: int = Field(default=15, ge=1, le=60)

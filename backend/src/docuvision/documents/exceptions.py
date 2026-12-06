@@ -9,6 +9,10 @@ class DocumentNotFoundError(NotFoundError):
     message = "Document not found."
 
 
+class PageNotFoundError(NotFoundError):
+    message = "Page not found or not processed yet."
+
+
 class UnsupportedFileTypeError(AppError):
     status_code = status.HTTP_415_UNSUPPORTED_MEDIA_TYPE
     code = "UNSUPPORTED_FILE_TYPE"

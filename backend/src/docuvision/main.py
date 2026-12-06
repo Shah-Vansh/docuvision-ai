@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from docuvision import __version__
+from docuvision import __version__, models  # noqa: F401 - registers every table
 from docuvision.auth.router import router as auth_router
 from docuvision.core.body_limit import BodyLimitMiddleware, BodyLimitRule
 from docuvision.core.config import API_PREFIX, Settings, get_settings

@@ -2,6 +2,7 @@
 
 import uuid
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
@@ -53,3 +54,18 @@ class DocumentStatusResponse(BaseModel):
 class DocumentListResponse(BaseModel):
     items: list[DocumentResponse]
     next_cursor: str | None
+
+
+class PageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    page_number: int
+    status: str
+    width: int | None
+    height: int | None
+    dpi: int | None
+    rotation_applied: int
+    has_text_layer: bool
+    error_code: str | None
+    timings: dict[str, int]
+    result: dict[str, Any] | None

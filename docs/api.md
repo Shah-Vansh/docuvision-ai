@@ -89,6 +89,15 @@ Notes:
   `limit` is 1 to 100 (default 20).
 - Another user's document, a deleted one and a missing one all return `404`.
 - Every endpoint except upload accepts request bodies of at most 1 MB.
+- `GET /documents/{id}/pages/{n}` returns the page status, size, DPI, whether it had a
+  text layer, per-stage timings in milliseconds and `result` (regions, lines and words with
+  pixel boxes in the page image, confidence, script and source). `404` until the page has
+  been processed.
+- `GET /documents/{id}/pages/{n}/image` returns the processed page as JPEG; result boxes use
+  its pixel coordinates.
+- Document status moves `queued → processing → completed`, `partial` (some pages failed,
+  `SOME_PAGES_FAILED`) or `failed` (`ALL_PAGES_FAILED`, or `PROCESSING_FAILED` after
+  retries). A retry pending after a failed attempt shows as `queued` again.
 
 ## Search and Q&A
 
