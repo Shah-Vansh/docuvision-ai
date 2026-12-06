@@ -91,8 +91,11 @@ CREATE EXTENSION IF NOT EXISTS citext;
 One `.env` file in the repository root configures the backend, worker and frontend:
 
 ```bash
-cp .env.example .env          # then set the database password in .env
+cp .env.example .env          # then set the database password and JWT_SECRET in .env
 ```
+
+Generate a JWT secret with `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
+The API refuses to start if it is missing or shorter than 32 characters.
 
 Only `VITE_`-prefixed variables reach the browser bundle; secrets never use that prefix.
 In containers and production the same names are set as real environment variables.

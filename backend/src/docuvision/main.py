@@ -16,12 +16,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from docuvision import __version__
-from docuvision.core.config import Settings, get_settings
+from docuvision.auth.router import router as auth_router
+from docuvision.core.config import API_PREFIX, Settings, get_settings
 from docuvision.core.db import Database, get_database
 from docuvision.core.errors import register_error_handlers
 from docuvision.core.logging import RequestContextMiddleware, configure_logging, get_logger
-
-API_PREFIX = "/api/v1"
+from docuvision.core.ratelimit import FailureLimiter
 
 logger = get_logger(__name__)
 system_router = APIRouter(tags=["system"])
@@ -69,6 +69,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url=None,
     )
     app.state.settings = settings
+    app.state.login_limiter = FailureLimiter(
+        settings.login_max_failures, settings.login_failure_window_seconds
+    )
 
     app.add_middleware(
         CORSMiddleware,
@@ -81,4 +84,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     register_error_handlers(app)
 
     app.include_router(system_router, prefix=API_PREFIX)
+    app.include_router(auth_router, prefix=API_PREFIX)
     return app

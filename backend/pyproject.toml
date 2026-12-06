@@ -5,10 +5,13 @@ description = "Intelligent document understanding platform: API and processing w
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.20.1",
+    "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.165.2",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "pyjwt>=2.15.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.55.0",

@@ -16,6 +16,8 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 # Repository root (backend/src/docuvision/core/config.py -> four levels up).
 PROJECT_ROOT = Path(__file__).resolve().parents[4]
 ENV_FILE = PROJECT_ROOT / ".env"
+MIN_JWT_SECRET_LENGTH = 32
+API_PREFIX = "/api/v1"
 
 
 class Environment(StrEnum):
@@ -29,8 +31,8 @@ class LogFormat(StrEnum):
     JSON = "json"
 
 
-class Settings(BaseSettings):
-    """All runtime configuration. Nothing environment-specific is hardcoded elsewhere."""
+class DatabaseSettings(BaseSettings):
+    """Only the database connection: enough for tools such as Alembic."""
 
     model_config = SettingsConfigDict(
         env_file=ENV_FILE,
@@ -39,19 +41,40 @@ class Settings(BaseSettings):
         validate_default=True,
     )
 
-    app_env: Environment = Environment.DEVELOPMENT
-    log_level: str = "INFO"
-    log_format: LogFormat = LogFormat.CONSOLE
-
     # Secret because it contains the database password; never logged.
     database_url: SecretStr
     db_pool_size: int = Field(default=5, ge=1, le=50)
+
+    @field_validator("database_url")
+    @classmethod
+    def _require_asyncpg_driver(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().startswith("postgresql+asyncpg://"):
+            raise ValueError("DATABASE_URL must use the 'postgresql+asyncpg://' scheme")
+        return value
+
+
+class Settings(DatabaseSettings):
+    """All runtime configuration. Nothing environment-specific is hardcoded elsewhere."""
+
+    app_env: Environment = Environment.DEVELOPMENT
+    log_level: str = "INFO"
+    log_format: LogFormat = LogFormat.CONSOLE
 
     storage_root: Path = Path("var/storage")
     models_root: Path = Path("models")
     data_root: Path | None = None
 
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
+
+    # Authentication. The secret signs access tokens; the app refuses to start without it.
+    jwt_secret: SecretStr
+    access_token_ttl_minutes: int = Field(default=15, ge=1, le=60)
+    refresh_token_ttl_days: int = Field(default=7, ge=1, le=30)
+    # Browsers treat http://localhost as secure, so this stays true in development too.
+    refresh_cookie_secure: bool = True
+    # Failed logins allowed per email and client address within the window.
+    login_max_failures: int = Field(default=5, ge=1)
+    login_failure_window_seconds: int = Field(default=900, ge=1)
 
     @field_validator("storage_root", "models_root", "data_root")
     @classmethod
@@ -61,11 +84,11 @@ class Settings(BaseSettings):
             return value
         return PROJECT_ROOT / value
 
-    @field_validator("database_url")
+    @field_validator("jwt_secret")
     @classmethod
-    def _require_asyncpg_driver(cls, value: SecretStr) -> SecretStr:
-        if not value.get_secret_value().startswith("postgresql+asyncpg://"):
-            raise ValueError("DATABASE_URL must use the 'postgresql+asyncpg://' scheme")
+    def _require_strong_jwt_secret(cls, value: SecretStr) -> SecretStr:
+        if len(value.get_secret_value()) < MIN_JWT_SECRET_LENGTH:
+            raise ValueError(f"JWT_SECRET must be at least {MIN_JWT_SECRET_LENGTH} characters")
         return value
 
     @field_validator("cors_origins", mode="before")

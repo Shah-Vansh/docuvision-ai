@@ -13,22 +13,14 @@ from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import create_async_engine
 
-from docuvision.core.config import PROJECT_ROOT
+from tests.conftest import make_alembic_config
 
 pytestmark = pytest.mark.integration
 
-BACKEND_DIR = PROJECT_ROOT / "backend"
-
-
-def _alembic_config(database_url: str) -> Config:
-    config = Config(toml_file=str(BACKEND_DIR / "pyproject.toml"))
-    config.attributes["database_url"] = database_url
-    return config
-
 
 @pytest.fixture
-def alembic_config(test_database_url: str) -> Iterator[Config]:
-    config = _alembic_config(test_database_url)
+def alembic_config(clean_database: str) -> Iterator[Config]:
+    config = make_alembic_config(clean_database)
     command.upgrade(config, "head")
     yield config
     command.upgrade(config, "head")

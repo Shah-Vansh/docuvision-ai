@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from docuvision.core.config import Settings
+from docuvision.core.config import DatabaseSettings
 
 # Deterministic constraint names so Alembic migrations are stable and reviewable.
 NAMING_CONVENTION = {
@@ -54,7 +54,7 @@ class Timestamps(CreatedAt):
 class Database:
     """Owns the connection pool for one process (API or worker)."""
 
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: DatabaseSettings) -> None:
         self.engine: AsyncEngine = create_async_engine(
             settings.database_url.get_secret_value(),
             pool_size=settings.db_pool_size,

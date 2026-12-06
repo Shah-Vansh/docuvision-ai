@@ -49,6 +49,17 @@ PDF, PNG, JPG detected by content (magic bytes); maximum 20 MB and 50 pages.
 | POST | `/auth/logout` | Revokes the current refresh token |
 | GET | `/auth/me` | Current user profile |
 
+Notes:
+
+- Register requires a password of 12 to 128 characters and returns `201` with the profile; it
+  does not sign in. A duplicate email (case-insensitive) returns `409`.
+- Login failures return the same `401` message for an unknown email, a wrong password and a
+  disabled account. After 5 failures for one email from one address within 15 minutes, login
+  returns `429` with a `Retry-After` header.
+- The refresh cookie is scoped to `/api/v1/auth`, so it is never sent to other endpoints.
+  Presenting an already-rotated refresh token revokes every token from that login.
+- Token responses carry `Cache-Control: no-store`.
+
 ## Documents
 
 | Method | Path | Description |

@@ -1,7 +1,7 @@
 """Alembic migration environment (async, asyncpg).
 
-The database URL comes from application settings (DATABASE_URL), so migrations
-use the same configuration as the app. Tests pass their own URL through
+The database URL comes from DATABASE_URL (environment or the root .env), the same
+setting the app uses; no other application settings are required. Tests pass their own URL through
 `config.attributes["database_url"]`.
 """
 
@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 # Import every module that defines tables so their metadata is registered.
 from docuvision.auth import models as _auth_models  # noqa: F401
 from docuvision.core import audit as _audit_models  # noqa: F401
-from docuvision.core.config import get_settings
+from docuvision.core.config import DatabaseSettings
 from docuvision.core.db import Base
 from docuvision.documents import models as _document_models  # noqa: F401
 from docuvision.jobs import models as _job_models  # noqa: F401
@@ -28,7 +28,7 @@ def _database_url() -> str:
     override = config.attributes.get("database_url")
     if isinstance(override, str):
         return override
-    return get_settings().database_url.get_secret_value()
+    return DatabaseSettings().database_url.get_secret_value()  # type: ignore[call-arg]
 
 
 def run_migrations_offline() -> None:

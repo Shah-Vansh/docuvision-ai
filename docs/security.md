@@ -24,8 +24,13 @@ Security is designed in from the first phase, not added at the end.
 - **Refresh token:** random, 7 days, stored server-side as a SHA-256 hash; delivered in an
   `httpOnly`, `Secure`, `SameSite=Strict` cookie; rotated on every use. Reuse of a rotated
   token revokes the whole token family.
-- Login: rate limited with increasing delay after failures; identical error for unknown email
-  and wrong password.
+- Login: after repeated failures for the same email and client address the API answers `429`
+  until the window passes; identical error for unknown email, wrong password and disabled
+  account, and the same hashing work in each case so response times match. The failure
+  counter lives in the API process; running several API replicas will need a shared store.
+- Password hashing runs in a worker thread so slow hashing never blocks other requests.
+- Security events (registration, login, failed login, logout, refresh token reuse) are written
+  to `audit_log` with the user id and client address only.
 - The application refuses to start without a sufficiently long JWT secret.
 
 ## Authorization and isolation

@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import ForeignKey, Index, Text, text
 from sqlalchemy.dialects.postgresql import INET, JSONB, UUID
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Mapped, mapped_column
 
 from docuvision.core.db import Base, CreatedAt, UUIDPrimaryKey
@@ -33,3 +34,26 @@ class AuditLog(UUIDPrimaryKey, CreatedAt, Base):
         "metadata", JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )
     ip: Mapped[str | None] = mapped_column(INET)
+
+
+def record_audit(
+    session: AsyncSession,
+    action: str,
+    *,
+    user_id: uuid.UUID | None = None,
+    entity_type: str | None = None,
+    entity_id: uuid.UUID | None = None,
+    details: dict[str, Any] | None = None,
+    ip: str | None = None,
+) -> None:
+    """Add an audit entry to the session; it is saved with the caller's transaction."""
+    session.add(
+        AuditLog(
+            user_id=user_id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            details=details or {},
+            ip=ip,
+        )
+    )

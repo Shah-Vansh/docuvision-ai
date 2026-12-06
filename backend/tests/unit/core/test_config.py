@@ -33,3 +33,8 @@ def test_log_level_is_normalised_and_validated() -> None:
     assert make_settings(log_level="debug").log_level == "DEBUG"
     with pytest.raises(ValidationError, match="invalid log level"):
         make_settings(log_level="loud")
+
+
+def test_short_jwt_secret_is_rejected() -> None:
+    with pytest.raises(ValidationError, match="JWT_SECRET"):
+        make_settings(jwt_secret="too-short")
