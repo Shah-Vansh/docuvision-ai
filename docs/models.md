@@ -35,13 +35,31 @@ Results sections are filled only with measured numbers, stating dataset, split a
 | Embeddings | multilingual-e5-small (384-d) baseline | — | BGE-M3, L3Cube IndicSBERT (benchmarked) |
 | LLM | Small 4-bit instruct model via Ollama, chosen by benchmark | — | Qwen, Gemma, Llama families; Indic-tuned models |
 
-## Layout class set (initial proposal)
+## Layout class set (fixed in Phase 3)
 
-`title`, `section-heading`, `paragraph`, `list`, `table`, `figure`, `caption`,
-`header`, `footer`, `page-number`, `form-field`, `handwriting`, `signature`, `stamp`.
+| Id | Class | DocLayNet label |
+|---|---|---|
+| 0 | `title` | Title |
+| 1 | `section-heading` | Section-header |
+| 2 | `paragraph` | Text |
+| 3 | `list-item` | List-item |
+| 4 | `table` | Table |
+| 5 | `figure` | Picture |
+| 6 | `caption` | Caption |
+| 7 | `header` | Page-header |
+| 8 | `footer` | Page-footer |
+| 9 | `footnote` | Footnote |
+| 10 | `formula` | Formula |
 
-Final classes are fixed in Phase 3 after inspecting the IndicDLP label distribution and the
-DocLayNet mapping; classes with too few examples are merged or annotated manually.
+Defined in `ml/data_prep/layout_classes.py`; the ids are a contract with the exported model.
+Changes from the Phase 0 proposal:
+
+- **No `page-number` class.** DocLayNet labels page numbers as part of page headers and
+  footers; a separate class would contradict half of the training data.
+- **`list-item` instead of `list`**, matching how DocLayNet annotates lists.
+- **No `form-field`, `handwriting`, `signature`, `stamp`.** Neither training dataset
+  annotates them. Handwritten regions come from the Phase 5 segmentation model; the others
+  wait until annotated examples exist.
 
 ## Evaluation plan
 

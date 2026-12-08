@@ -25,3 +25,6 @@ Export to ONNX for CPU inference.
 - Ultralytics is AGPL-3.0: acceptable for this open repository; a closed commercial
   deployment would require a different detector or license.
 - Signature/stamp examples may need manual annotation if IndicDLP lacks those classes.
+- Phase 3 update: the first model's class set is the 11 DocLayNet classes (see
+  [models.md](../models.md)); form fields, handwriting, signatures and stamps are not
+  annotated in either dataset and are left out of this model.

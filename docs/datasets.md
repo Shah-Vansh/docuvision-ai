@@ -28,7 +28,11 @@ each dataset; until then this document records sources, licenses and handling ru
 | [IndicDLP](https://huggingface.co/datasets/IndicDLP/IndicDLP-dataset) ([project](https://indicdlp.github.io)) | ~120K pages, 12 languages, 42 labels, 12 domains; YOLO format | Includes Hindi and Gujarati (~8.6% each) | MIT | Hindi/Gujarati subset (~15 GB) for layout training | Subset script ready (`ml/data_prep/indicdlp_subset.py`); downloaded to `DATA_ROOT/indicdlp-hi-gu` before Phase 3 |
 
 DocLayNet-base is a community subset, not the official release; the full DocLayNet core
-archive (28 GiB) did not fit the available disk.
+archive (28 GiB) did not fit the available disk. The subset was built from text lines, so
+regions **without text are missing** (about half of all pictures, most logos). Its images
+are therefore paired with the **official DocLayNet COCO annotations** (96 MB, read out of
+the official archive with HTTP range requests by `ml/data_prep/doclaynet_coco.py`), matched
+by page hash: all 8,057 pages match, in the same splits.
 
 Both datasets are mapped to the project's own class set (see [models.md](models.md)).
 

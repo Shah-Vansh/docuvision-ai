@@ -18,6 +18,21 @@ uv run pytest
 uv run ruff check . && uv run ruff format --check .
 ```
 
+## Layout dataset (Phase 3)
+
+Class set and label mappings: `data_prep/layout_classes.py`.
+
+```bash
+# Official DocLayNet boxes (96 MB of COCO JSON, no images) -> DATA_ROOT/doclaynet-coco
+uv run python -m data_prep.doclaynet_coco --list
+uv run python -m data_prep.doclaynet_coco --out D:/Dataset_project/doclaynet-coco
+# DocLayNet-base images + official boxes -> YOLO format in DATA_ROOT/processed/layout/doclaynet
+uv run python -m data_prep.doclaynet_yolo
+```
+
+The output has `images/<split>/`, `labels/<split>/`, `data.yaml` (Ultralytics) and
+`manifest.json` (source checksums, page and box counts per class).
+
 ## IndicDLP Hindi/Gujarati subset
 
 IndicDLP is gated on Hugging Face: accept its terms with your account, create a read token
