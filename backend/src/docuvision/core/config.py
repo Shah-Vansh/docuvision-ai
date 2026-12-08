@@ -81,7 +81,12 @@ class Settings(DatabaseSettings):
     # Clean-up before OCR, comma-separated: perspective, orient, deskew, denoise, contrast,
     # binarize. Empty means none. Steps always run in that order. `orient` needs the
     # doc-orientation model (python -m docuvision.inference.fetch).
-    preprocess_steps: Annotated[list[PreprocessStep], NoDecode] = ["orient", "deskew"]
+    # Chosen from the Phase 2 benchmark (docs/reports/phase-02-preprocessing.md).
+    preprocess_steps: Annotated[list[PreprocessStep], NoDecode] = [
+        "perspective",
+        "orient",
+        "deskew",
+    ]
     preprocess_binarize: BinarizeMethod = "sauvola"
     worker_poll_seconds: float = Field(default=1.0, gt=0)
     job_heartbeat_seconds: float = Field(default=15.0, gt=0)

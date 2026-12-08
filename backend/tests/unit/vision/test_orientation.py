@@ -72,15 +72,42 @@ def test_latin_like_lines_have_no_headline() -> None:
     assert headline_position(np.full((500, 400), 255, np.uint8)) is None
 
 
+def test_a_few_underlined_lines_are_not_a_headline() -> None:
+    # Forms underline some answers; the bar sits at the bottom of those lines, which once
+    # flipped upright English pages. Headlines must cover a large share of the lines.
+    page = Image.new("L", (1000, 1300), 255)
+    draw = ImageDraw.Draw(page)
+    for index, top in enumerate(range(120, 1100, 60)):
+        for stroke in range(90, 840, 14):
+            draw.rectangle((stroke, top, stroke + 4, top + 21), fill=0)
+        if index % 4 == 0:  # every fourth line is underlined
+            draw.rectangle((90, top + 21, 844, top + 26), fill=0)
+
+    assert headline_position(np.asarray(page)) is None
+
+
+def test_small_text_is_not_judged_by_the_headline() -> None:
+    # In 10-15 px Latin lines the baseline row is as dense as a headline.
+    page = Image.new("L", (800, 1000), 255)
+    draw = ImageDraw.Draw(page)
+    for top in range(60, 900, 24):
+        for stroke in range(60, 700, 6):
+            draw.rectangle((stroke, top, stroke + 1, top + 9), fill=0)
+        draw.rectangle((60, top + 9, 702, top + 11), fill=0)
+
+    assert headline_position(np.asarray(page)) is None
+
+
 def test_upright_page_stays_upright() -> None:
     decision = detect_orientation(text_page(), FakeModel((0, 0.95)))
 
     assert (decision.rotation, decision.method) == (0, "none")
 
 
-def test_upside_down_latin_page_is_flipped_when_the_model_is_confident() -> None:
+def test_the_models_top_answer_is_used_without_a_confidence_bar() -> None:
+    # The benchmark showed confidence bars rejected more right answers than wrong ones.
     assert detect_orientation(text_page(), FakeModel((180, 0.92))).rotation == 180
-    assert detect_orientation(text_page(), FakeModel((180, 0.6))).rotation == 0
+    assert detect_orientation(text_page(), FakeModel((180, 0.45))).rotation == 180
 
 
 def test_sideways_page_is_turned_and_the_model_is_asked_again() -> None:
@@ -93,8 +120,8 @@ def test_sideways_page_is_turned_and_the_model_is_asked_again() -> None:
     assert decision.method == "model"
 
 
-def test_low_confidence_sideways_guess_is_ignored() -> None:
-    assert detect_orientation(text_page(), FakeModel((270, 0.4), (0, 0.4))).rotation == 0
+def test_low_confidence_sideways_answer_is_still_used() -> None:
+    assert detect_orientation(text_page(), FakeModel((270, 0.4), (0, 0.4))).rotation == 270
 
 
 def test_headline_overrides_the_model_on_devanagari_like_pages() -> None:
@@ -108,6 +135,15 @@ def test_headline_overrides_the_model_on_devanagari_like_pages() -> None:
     assert (kept.rotation, kept.method) == (0, "headline")
     assert (flipped.rotation, flipped.method) == (180, "headline")
     assert (sideways.rotation, sideways.method) == (90, "headline")
+
+
+def test_headline_is_found_on_a_slightly_tilted_page() -> None:
+    # Orientation runs before deskew; a 2 degree tilt smears the headline across rows.
+    tilted = headline_page().rotate(2, expand=True, fillcolor="white")
+
+    assert headline_position(np.asarray(tilted.convert("L"))) is None
+    decision = detect_orientation(tilted, FakeModel((180, 0.9)))
+    assert (decision.rotation, decision.method) == (0, "headline")
 
 
 def test_model_input_matches_the_published_preprocessing() -> None:

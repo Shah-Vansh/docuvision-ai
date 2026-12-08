@@ -18,7 +18,7 @@ Status: **approved plan (Phase 0)**. Updated at the end of every phase.
 |---|---|---|---|---|
 | 0 | Architecture, decisions, datasets, models, database, API, security, testing, deployment, roadmap | System design, decision records | 1 | Done |
 | 1 | Repository tooling; FastAPI app; PostgreSQL schema + migrations; auth; Postgres job queue + worker; upload validation; PDF rendering + text layer; baseline OCR; results API; minimal React UI; CI; IndicDLP subset script | FastAPI, Pydantic, SQLAlchemy, Alembic, JWT, job queues, PDF internals | 2–3 | Done |
-| 2 | Configurable OpenCV preprocessing with measured OCR impact; orientation model | Image processing, thresholding, Hough/contour deskew | 1–2 | In progress |
+| 2 | Configurable OpenCV preprocessing with measured OCR impact; orientation model | Image processing, thresholding, projection-profile deskew, homography | 1–2 | Done |
 | 3 | Layout dataset preparation and class mapping; YOLO training on Kaggle; ONNX export; integration; mAP report vs IndicDLP baseline | YOLO family, detection metrics, transfer learning | 3–4 | Planned |
 | 4 | Script identification model; region-aware printed OCR; Gujarati recognizer benchmark and fine-tuning; tables; reading order | Text detection/recognition architectures, CTC, OCR engines compared | 4 | Planned |
 | 5 | Synthetic handwritten pages; handwriting segmentation; TrOCR fine-tuning (English); CRNN-CTC (Hindi, Gujarati); CER/WER report | Transformers, encoder–decoder models, tokenization, CRNN-CTC vs TrOCR | 6–7 | Planned |

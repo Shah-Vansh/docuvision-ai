@@ -9,7 +9,8 @@ Two signals, because neither is enough alone:
    calls upright Hindi "upside down". When lines show a strong headline, its position (top or
    bottom of the line) decides 0 vs 180 instead of the model.
 
-Thresholds are provisional and are measured in the Phase 2 benchmark.
+Thresholds were tuned on validation pages (Mozhi val split, SROIE) and reported on separate
+test pages: docs/reports/phase-02-preprocessing.md.
 """
 
 import threading
@@ -21,6 +22,8 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
+from docuvision.vision.skew import estimate_skew, rotate
+
 Rotation = Literal[0, 90, 180, 270]
 ROTATIONS: tuple[Rotation, ...] = (0, 90, 180, 270)
 
@@ -31,16 +34,30 @@ CROP = 224
 MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
-SIDEWAYS_MIN_CONFIDENCE = 0.6
-FLIP_MIN_CONFIDENCE = 0.8
+# Confidence bars on the model's answer only cost accuracy in the benchmark (correct answers
+# below the bar outnumbered wrong ones above it), so the top answer is used as it is.
+SIDEWAYS_MIN_CONFIDENCE = 0.0
+FLIP_MIN_CONFIDENCE = 0.0
 # Headline: the densest row of a text line covers this share of the line's inked columns.
-# Devanagari measured ~0.96, Latin at most ~0.72.
-HEADLINE_MIN_DENSITY = 0.8
+# Rendered Devanagari measured ~0.96 and Latin <= 0.72; real scans have thinner, broken
+# headlines. With pages levelled first, 0.65 decided 117 of 120 validation Hindi pages,
+# all correctly, and no English or Gujarati page; 0.6 started misreading English.
+HEADLINE_MIN_DENSITY = 0.65
 # ...and stands out from the rest of the line (letters hang below a headline).
 HEADLINE_MIN_PEAK_RATIO = 1.8
 HEADLINE_MIN_LINES = 3
+# ...on a large share of the page's text lines. Underlines, form rules and dashed separators
+# give English pages a few headline-like lines (at most 20% in validation); Hindi pages
+# measured 55-91%.
+HEADLINE_MIN_LINE_SHARE = 0.4
+# Lines shorter than this (pixels) are not judged: in 10-15 px Latin text the baseline row
+# is as dense as a headline (low-resolution FUNSD forms). Hindi lines measured 20-48 px.
+HEADLINE_MIN_LINE_HEIGHT = 16
 HEADLINE_MIN_AGREEMENT = 0.75
 INK_THRESHOLD = 128
+# Tilt removed before looking for headlines (the deskew step later does the real work).
+HEADLINE_MAX_TILT = 5.0
+HEADLINE_MIN_TILT = 0.2
 
 
 class OrientationModel(Protocol):
@@ -114,7 +131,7 @@ def detect_orientation(image: Image.Image, model: OrientationModel) -> Orientati
         rotation = label
         image = turn_back(image, label)
 
-    headline = headline_position(np.asarray(image.convert("L")))
+    headline = headline_position(level(np.asarray(image.convert("L"))))
     if headline is not None:
         position, confidence = headline
         flip = position == "bottom"
@@ -143,6 +160,16 @@ def turn_back(image: Image.Image, rotation: int) -> Image.Image:
     return image.transpose(transpose)
 
 
+def level(gray: NDArray[np.uint8]) -> NDArray[np.uint8]:
+    """Remove a small tilt so each text line is a clean band of rows. Orientation runs
+    before deskew, and a 1-2 degree tilt blurs lines together: in the benchmark it hid
+    most Hindi headlines and made form underlines look like headlines."""
+    angle = estimate_skew(gray, HEADLINE_MAX_TILT)
+    if angle is None or abs(angle) < HEADLINE_MIN_TILT:
+        return gray
+    return rotate(gray, angle, fill=255)
+
+
 def headline_position(
     gray: NDArray[np.uint8],
 ) -> tuple[Literal["top", "bottom"], float] | None:
@@ -153,10 +180,11 @@ def headline_position(
     if rows.max(initial=0) == 0:
         return None
     on = rows > max(1.0, rows.max() * 0.05)
-    top = bottom = 0
+    top = bottom = lines = 0
     for start, end in _runs(on):
-        if end - start < 8:  # specks, underlines, table rules
+        if end - start < HEADLINE_MIN_LINE_HEIGHT:  # specks, rules, tiny text
             continue
+        lines += 1
         band = rows[start:end]
         inked_columns = int(ink[start:end].any(axis=0).sum())
         peak = int(band.argmax())
@@ -170,7 +198,7 @@ def headline_position(
         elif position > 0.6:
             bottom += 1
     total = top + bottom
-    if total < HEADLINE_MIN_LINES:
+    if total < HEADLINE_MIN_LINES or total < HEADLINE_MIN_LINE_SHARE * lines:
         return None
     if top / total >= HEADLINE_MIN_AGREEMENT:
         return "top", top / total

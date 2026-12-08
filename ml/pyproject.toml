@@ -6,9 +6,12 @@ requires-python = ">=3.12,<3.13"
 # Heavy training libraries (ultralytics, torch, transformers) are added in the phases that
 # train models, so the data tools stay light.
 dependencies = [
+    # The production package, so evaluations measure exactly the code that ships.
+    "docuvision",
     "huggingface-hub>=0.36",
     "pyarrow>=22",
     "python-dotenv>=1.2",
+    "rapidfuzz>=3.14",
 ]
 
 [dependency-groups]
@@ -20,6 +23,9 @@ dev = [
 [tool.uv]
 package = false
 
+[tool.uv.sources]
+docuvision = { path = "../backend", editable = true }
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -30,6 +36,9 @@ select = ["E", "W", "F", "I", "B", "UP", "N", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]
+# Seeded sampling for reproducible evaluations, not security.
+"evaluation/**" = ["S311"]
+"data_prep/**" = ["S311"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

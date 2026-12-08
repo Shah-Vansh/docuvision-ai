@@ -36,8 +36,8 @@ Both datasets are mapped to the project's own class set (see [models.md](models.
 
 | Dataset | Content | License | Use | Status |
 |---|---|---|---|---|
-| [Mozhi-Gujarati](https://ilocr.iiit.ac.in/dataset/5/) (IIIT Hyderabad) | 100,016 word images from 1,000 scanned book pages (600 DPI); train/val/test 79,910 / 10,016 / 10,090 | CC BY 4.0 | Gujarati recognizer training and benchmark | To download |
-| [Mozhi-Hindi](https://ilocr.iiit.ac.in/dataset/7/) (IIIT Hyderabad) | Printed Hindi word images with transcriptions | CC BY 4.0 | Devanagari recognizer benchmark / fine-tuning | To download |
+| [Mozhi-Gujarati](https://ilocr.iiit.ac.in/dataset/5/) (IIIT Hyderabad) | 100,016 word images from 1,000 scanned book pages (600 DPI); train/val/test 79,910 / 10,016 / 10,090 | CC BY 4.0 | Gujarati recognizer training and benchmark; Phase 2 orientation benchmark (word images laid out into pages) | Downloaded |
+| [Mozhi-Hindi](https://ilocr.iiit.ac.in/dataset/7/) (IIIT Hyderabad) | Printed Hindi word images with transcriptions | CC BY 4.0 | Devanagari recognizer benchmark / fine-tuning; Phase 2 orientation benchmark | Downloaded |
 | Synthetic printed text (generated) | Wikipedia sentences rendered with Noto fonts plus augmentation | Text: CC BY-SA ([guwiki](https://dumps.wikimedia.org/guwiki/), [hiwiki](https://dumps.wikimedia.org/hiwiki/)); fonts: OFL | Additional recognizer training data | Sources downloaded |
 
 ### Handwriting
@@ -54,9 +54,9 @@ Both datasets are mapped to the project's own class set (see [models.md](models.
 
 | Dataset | Content | License | Use | Status |
 |---|---|---|---|---|
-| [SROIE](https://rrc.cvc.uab.es/?ch=13) (copy: [ICDAR-2019-SROIE](https://github.com/zzzDavid/ICDAR-2019-SROIE)) | ~1,000 English receipts; text boxes and key fields (company, date, address, total) | ICDAR competition terms (research); repository code MIT | Receipt field extraction evaluation | Downloaded |
+| [SROIE](https://rrc.cvc.uab.es/?ch=13) (copy: [ICDAR-2019-SROIE](https://github.com/zzzDavid/ICDAR-2019-SROIE)) | ~1,000 English receipts; text boxes and key fields (company, date, address, total) | ICDAR competition terms (research); repository code MIT | Receipt field extraction evaluation; Phase 2 preprocessing benchmark (OCR and orientation) | Downloaded |
 | [CORD v2](https://github.com/clovaai/cord) | ~1,000 receipts with line items; 800 / 100 / 100 | CC BY 4.0 (per repository; to be confirmed from its LICENSE file) | Line items and total-consistency validation | Downloaded |
-| [FUNSD](https://guillaumejaume.github.io/FUNSD/) | 199 scanned forms with question–answer links | Non-commercial, research and educational use | Form key–value extraction | Downloaded |
+| [FUNSD](https://guillaumejaume.github.io/FUNSD/) | 199 scanned forms with question–answer links | Non-commercial, research and educational use | Form key–value extraction; Phase 2 preprocessing benchmark (test split) | Downloaded |
 
 ### Search and Q&A
 

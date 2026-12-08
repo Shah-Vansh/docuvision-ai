@@ -33,3 +33,22 @@ Only row groups that contain Hindi or Gujarati pages are downloaded in full; the
 skipped after reading their small page-name column. Output keeps the source columns, one
 parquet file per source file, plus `manifest.json` with the dataset revision and counts.
 Re-running skips finished files, so an interrupted download resumes.
+
+## Preprocessing benchmark (Phase 2)
+
+Measures what each preprocessing step does to OCR, how well page orientation is found in
+English, Hindi and Gujarati, and how often the perspective step fires. Needs SROIE, FUNSD
+and the Mozhi Hindi/Gujarati archives under `DATA_ROOT`, and the orientation model
+(`python -m docuvision.inference.fetch` from `backend/`).
+
+```bash
+uv run python -m evaluation.preprocess_benchmark ocr --pages 8
+uv run python -m evaluation.preprocess_benchmark orientation --pages 30 --split val   # tuning
+uv run python -m evaluation.preprocess_benchmark orientation --pages 30 --split test  # reported
+uv run python -m evaluation.preprocess_benchmark perspective --pages 30
+uv run python -m evaluation.preprocess_benchmark report
+```
+
+Results are appended to `outputs/phase-02/*.jsonl` (git-ignored); an interrupted run resumes
+where it stopped. `report` prints the Markdown tables used in
+[docs/reports/phase-02-preprocessing.md](../docs/reports/phase-02-preprocessing.md).

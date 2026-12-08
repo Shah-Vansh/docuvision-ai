@@ -1,6 +1,6 @@
 # Models
 
-Status: **selection approved (Phase 0)**. No model has been trained or benchmarked yet.
+Status: **selection approved (Phase 0)**. Benchmarked so far: page orientation (Phase 2).
 Results sections are filled only with measured numbers, stating dataset, split and hardware.
 
 ## Principles
@@ -18,7 +18,7 @@ Results sections are filled only with measured numbers, stating dataset, split a
 | Stage | Production choice | Trained by us | Alternatives considered |
 |---|---|---|---|
 | PDF input | pypdfium2 text layer + rendering | — | PyMuPDF (AGPL), pdf2image (Poppler) |
-| Orientation | PP-LCNet document orientation classifier (ONNX) + Devanagari headline check for 0 vs 180 | — | Tesseract OSD (weak on Indic scripts), text-line 0/180 classifier (inverted on Hindi in our test) |
+| Orientation | PP-LCNet document orientation classifier (ONNX) + Devanagari headline check for 0 vs 180; headline check to be limited to Devanagari pages once script identification exists | — | Tesseract OSD (weak on Indic scripts), text-line 0/180 classifier (inverted on Hindi in our test) |
 | Preprocessing | OpenCV: perspective, deskew (projection profile), denoise, CLAHE, binarize (Sauvola/Otsu/adaptive) | — | UVDoc dewarping (optional later) |
 | Layout | Small YOLO (latest Ultralytics), our class set | ✅ | IndicDLP YOLOv10x (baseline/teacher), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
 | Script identification | MobileNetV3-small classifier: Latin / Devanagari / Gujarati | ✅ | Unicode-based detection after OCR (circular) |
@@ -69,4 +69,19 @@ Estimates are replaced with measurements in Phase 9.
 
 ## Results
 
-None yet.
+### Page orientation (Phase 2)
+
+PP-LCNet x1.0 doc_ori (pinned in `models/doc-orientation/card.yaml`) plus the headline check.
+Test pages: 30 English (SROIE + FUNSD), 30 Hindi and 30 Gujarati (Mozhi test split, word
+images laid out into pages), each shown at 0/90/180/270 with a random ±2° tilt. Thresholds
+were tuned on the validation split. CPU: i3-10100F, under heavy background load.
+
+| Language | Model alone | Model + headline check |
+|---|---|---|
+| English | 99.2% | 95.8% |
+| Hindi | 91.7% | 97.5% |
+| Gujarati | 85.8% | 95.8% |
+
+Median time per page: ~0.7 s (model ~50-250 ms; the rest is levelling for the headline
+check). Details, errors and the tuning history:
+[reports/phase-02-preprocessing.md](reports/phase-02-preprocessing.md).

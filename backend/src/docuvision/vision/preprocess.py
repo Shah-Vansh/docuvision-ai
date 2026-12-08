@@ -24,20 +24,13 @@ from PIL import Image
 from docuvision.core.config import BinarizeMethod, PreprocessStep
 from docuvision.vision.orientation import OrientationModel, Rotation, detect_orientation, turn_back
 from docuvision.vision.perspective import find_page_quad, warp_page
+from docuvision.vision.skew import Gray, estimate_skew, rotate, u8
 
 # Execution order, whatever order the configuration lists the steps in.
 ALL_STEPS: tuple[PreprocessStep, ...] = get_args(PreprocessStep)
 GEOMETRIC_STEPS: frozenset[PreprocessStep] = frozenset({"perspective", "orient", "deskew"})
 
-Gray = NDArray[np.uint8]
-
-# Skew is estimated on a downscaled copy: faster, and the angle does not depend on size.
-SKEW_ANALYSIS_MAX_SIDE = 1200
-# Pages with less ink than this (blank) or more (photos, dark scans) are not deskewed.
-MIN_INK_RATIO = 0.002
-MAX_INK_RATIO = 0.4
 DEFAULT_DPI = 200
-WHITE = (255, 255, 255)
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,66 +120,11 @@ def preprocess(
 # ---------------------------------------------------------------- geometric
 
 
-def estimate_skew(gray: Gray, max_degrees: float) -> float | None:
-    """Angle (degrees, counter-clockwise) that makes text lines horizontal, or None.
-
-    Projection-profile method: text lines produce sharp peaks and valleys in the row sums
-    of a binarized page only when they are horizontal. Try angles, keep the sharpest
-    profile (coarse 1 degree search, then 0.1 degree refinement). Works for any script;
-    the Devanagari and Gujarati headline (shirorekha) makes peaks even sharper.
-    """
-    small = _downscale(gray, SKEW_ANALYSIS_MAX_SIDE)
-    ink = _u8(cv2.threshold(small, 0, 255, cv2.THRESH_BINARY_INV | cv2.THRESH_OTSU)[1])
-    ratio = cv2.countNonZero(ink) / ink.size
-    if not MIN_INK_RATIO <= ratio <= MAX_INK_RATIO:
-        return None
-
-    def sharpness(angle: float) -> float:
-        rotated = rotate(ink, angle, fill=0, interpolation=cv2.INTER_NEAREST)
-        profile = rotated.sum(axis=1, dtype=np.float64)
-        return float(np.sum(np.diff(profile) ** 2))
-
-    coarse = np.arange(-max_degrees, max_degrees + 0.5, 1.0)
-    best = max(coarse, key=sharpness)
-    fine = np.arange(best - 1.0, best + 1.05, 0.1)
-    best = max(fine, key=sharpness)
-    return float(best)
-
-
-def rotate(
-    pixels: NDArray[np.uint8],
-    angle: float,
-    *,
-    fill: int | tuple[int, int, int] | None = None,
-    interpolation: int = cv2.INTER_LINEAR,
-) -> NDArray[np.uint8]:
-    """Rotate counter-clockwise by `angle` degrees, enlarging the canvas so nothing is cut."""
-    height, width = pixels.shape[:2]
-    matrix = cv2.getRotationMatrix2D((width / 2, height / 2), angle, 1.0)
-    cos, sin = abs(matrix[0, 0]), abs(matrix[0, 1])
-    new_width = round(height * sin + width * cos)
-    new_height = round(height * cos + width * sin)
-    matrix[0, 2] += new_width / 2 - width / 2
-    matrix[1, 2] += new_height / 2 - height / 2
-    if fill is None:
-        fill = WHITE if pixels.ndim == 3 else 255
-    return _u8(
-        cv2.warpAffine(
-            pixels,
-            matrix,
-            (new_width, new_height),
-            flags=interpolation,
-            borderMode=cv2.BORDER_CONSTANT,
-            borderValue=fill,
-        )
-    )
-
-
 # ---------------------------------------------------------------- photometric
 
 
 def to_gray(rgb: NDArray[np.uint8]) -> Gray:
-    return _u8(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
+    return u8(cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY))
 
 
 def denoise(gray: Gray) -> Gray:
@@ -195,13 +133,13 @@ def denoise(gray: Gray) -> Gray:
     OpenCV's default windows (7, 21) cost ~10 s on a 200 DPI A4 page on a 4-core CPU;
     (5, 9) costs ~1.7 s and still removes most noise. The most expensive step: measure it.
     """
-    return _u8(cv2.fastNlMeansDenoising(gray, None, h=10, templateWindowSize=5, searchWindowSize=9))
+    return u8(cv2.fastNlMeansDenoising(gray, None, h=10, templateWindowSize=5, searchWindowSize=9))
 
 
 def enhance_contrast(gray: Gray) -> Gray:
     """CLAHE: local histogram equalization that lifts faded text without blowing out paper."""
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
-    return _u8(clahe.apply(gray))
+    return u8(clahe.apply(gray))
 
 
 def binarize(gray: Gray, method: BinarizeMethod, *, dpi: int = DEFAULT_DPI) -> Gray:
@@ -209,9 +147,9 @@ def binarize(gray: Gray, method: BinarizeMethod, *, dpi: int = DEFAULT_DPI) -> G
     thresholds that survive shadows and uneven lighting."""
     window = _odd(round(dpi * 0.15))  # ~2.5 mm: a few character heights
     if method == "otsu":
-        return _u8(cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1])
+        return u8(cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)[1])
     if method == "adaptive":
-        return _u8(
+        return u8(
             cv2.adaptiveThreshold(
                 gray, 255, cv2.ADAPTIVE_THRESH_GAUSSIAN_C, cv2.THRESH_BINARY, window, 15
             )
@@ -230,20 +168,6 @@ def sauvola(gray: Gray, window: int, k: float = 0.2, dynamic_range: float = 128.
 
 
 # ---------------------------------------------------------------- helpers
-
-
-def _downscale(gray: Gray, max_side: int) -> Gray:
-    height, width = gray.shape
-    scale = max_side / max(height, width)
-    if scale >= 1:
-        return gray
-    size = (max(1, round(width * scale)), max(1, round(height * scale)))
-    return _u8(cv2.resize(gray, size, interpolation=cv2.INTER_AREA))
-
-
-def _u8(pixels: object) -> NDArray[np.uint8]:
-    """OpenCV's type stubs return a generic matrix; these functions always give uint8."""
-    return np.asarray(pixels, dtype=np.uint8)
 
 
 def _odd(value: int) -> int:
