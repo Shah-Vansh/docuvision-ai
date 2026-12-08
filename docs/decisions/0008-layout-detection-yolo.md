@@ -28,3 +28,9 @@ Export to ONNX for CPU inference.
 - Phase 3 update: the first model's class set is the 11 DocLayNet classes (see
   [models.md](../models.md)); form fields, handwriting, signatures and stamps are not
   annotated in either dataset and are left out of this model.
+- Phase 3 update: the model is YOLO26s (Ultralytics 8.4), started from its COCO
+  weights rather than the IndicDLP YOLOv10x weights. YOLO26 predicts boxes end to end
+  without a separate non-maximum-suppression step, which keeps the CPU/ONNX code in the
+  backend simple, and the IndicDLP model's 42-class head does not match our 11 classes.
+  IndicDLP YOLOv10x remains the reference: its predictions, mapped to our classes, are
+  scored on the same IndicDLP test pages.

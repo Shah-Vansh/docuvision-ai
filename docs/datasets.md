@@ -25,7 +25,7 @@ each dataset; until then this document records sources, licenses and handling ru
 | Dataset | Content | Scripts | License | Use | Status |
 |---|---|---|---|---|---|
 | DocLayNet-base ([source](https://huggingface.co/datasets/pierreguillou/DocLayNet-base), subset of [DocLayNet](https://github.com/DS4SD/DocLayNet)) | ~10% random sample of DocLayNet's 80K pages, 11 classes, 6 domains | Mostly English | CDLA-Permissive-1.0 (DocLayNet) | Layout training/evaluation | Downloaded |
-| [IndicDLP](https://huggingface.co/datasets/IndicDLP/IndicDLP-dataset) ([project](https://indicdlp.github.io)) | ~120K pages, 12 languages, 42 labels, 12 domains; YOLO format | Includes Hindi and Gujarati (~8.6% each) | MIT | Hindi/Gujarati subset (~15 GB) for layout training | Subset script ready (`ml/data_prep/indicdlp_subset.py`); downloaded to `DATA_ROOT/indicdlp-hi-gu` before Phase 3 |
+| [IndicDLP](https://huggingface.co/datasets/IndicDLP/IndicDLP-dataset) ([project](https://indicdlp.github.io)) | ~120K pages, 12 languages, 42 labels, 12 domains; YOLO format | Includes Hindi and Gujarati (~8.6% each) | MIT | Hindi/Gujarati subset for layout training | Downloaded (14.1 GB): 20,608 pages, train/val/test 16,477 / 2,067 / 2,064 |
 
 DocLayNet-base is a community subset, not the official release; the full DocLayNet core
 archive (28 GiB) did not fit the available disk. The subset was built from text lines, so
@@ -34,7 +34,24 @@ are therefore paired with the **official DocLayNet COCO annotations** (96 MB, re
 the official archive with HTTP range requests by `ml/data_prep/doclaynet_coco.py`), matched
 by page hash: all 8,057 pages match, in the same splits.
 
+IndicDLP is stored as parquet and shuffled across languages, so `ml/data_prep/indicdlp_subset.py`
+reads only the page-name column of each row group and downloads row groups that hold Hindi
+or Gujarati pages. Parquet cannot fetch single rows, so row groups with fewer than 5 wanted
+pages are skipped: this drops 40 scattered pages and 3 GB of download (17.1 GB to 14.1 GB).
+
 Both datasets are mapped to the project's own class set (see [models.md](models.md)).
+
+Converted layout data (YOLO format, `DATA_ROOT/processed/layout/<source>`):
+
+| Source | Pages train / val / test | Boxes train / val / test |
+|---|---|---|
+| DocLayNet-base + official boxes | 6,910 / 648 / 499 | 93,272 / 9,917 / 6,489 |
+| IndicDLP Hindi + Gujarati | 16,477 / 2,067 / 2,064 (half each language) | 205,614 / 25,885 / 26,280 |
+
+IndicDLP training boxes per class: paragraph 90,510, list-item 28,205, header 20,905,
+section-heading 17,314, figure 16,812, footer 13,936, title 6,477, table 3,839, caption
+3,742, footnote 2,257, formula 1,617. For Kaggle, `ml/data_prep/layout_kaggle.py` shrinks
+pages to at most 1280 px (JPEG, quality 90); labels are unchanged.
 
 ### Printed OCR
 

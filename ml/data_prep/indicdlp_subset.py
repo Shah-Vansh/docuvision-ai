@@ -65,8 +65,9 @@ class KeyColumn:
     is_language: bool
 
     @property
-    def top_level(self) -> str:
-        return self.path[0]
+    def leaf(self) -> str:
+        """Dotted column path; reading only it skips sibling fields such as image bytes."""
+        return ".".join(self.path)
 
     def describe(self) -> str:
         kind = "language column" if self.is_language else "page name"
@@ -116,7 +117,9 @@ class FileReport:
     source: str
     rows: int = 0
     kept: Counter[str] = field(default_factory=Counter)
-    bytes_downloaded: int = 0
+    bytes_downloaded: int = 0  # whole row groups (compressed): parquet cannot fetch single rows
+    skipped_pages: int = 0  # wanted pages in row groups below min_pages
+    groups: list[tuple[int, int, int]] = field(default_factory=list)  # (group, pages, bytes)
 
 
 def subset_parquet(
@@ -126,6 +129,7 @@ def subset_parquet(
     wanted: set[str],
     *,
     dry_run: bool = False,
+    min_pages: int = 1,
 ) -> FileReport:
     """Copy the wanted rows of one parquet file, reading full data only where needed."""
     report = FileReport(source=str(target.name))
@@ -134,20 +138,26 @@ def subset_parquet(
     try:
         for index in range(source.num_row_groups):
             group_meta = source.metadata.row_group(index)
-            keys = source.read_row_group(index, columns=[key.top_level])
+            keys = source.read_row_group(index, columns=[key.leaf])
             languages = languages_of(keys, key)
             report.rows += len(languages)
             matches = Counter(lang for lang in languages if lang in wanted)
             if not matches:
                 continue
+            pages = sum(matches.values())
+            size = sum(
+                group_meta.column(column).total_compressed_size
+                for column in range(group_meta.num_columns)
+            )
+            report.groups.append((index, pages, size))
+            if pages < min_pages:
+                report.skipped_pages += pages
+                continue
             report.kept.update(matches)
+            report.bytes_downloaded += size
             if dry_run:
-                # Estimate: the share of this row group's bytes that the wanted rows hold.
-                share = sum(matches.values()) / max(len(languages), 1)
-                report.bytes_downloaded += int(group_meta.total_byte_size * share)
                 continue
             rows = filter_table(source.read_row_group(index), key, wanted)
-            report.bytes_downloaded += group_meta.total_byte_size
             if writer is None:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 writer = pq.ParquetWriter(temp, rows.schema, compression="zstd")
@@ -192,7 +202,7 @@ def inspect(fs: object, path: str, key_override: str | None) -> None:
     print(source.schema_arrow)
     key = parse_key(key_override) if key_override else find_key_column(source.schema_arrow)
     print(f"\nLanguage taken from: {key.describe()}")
-    sample = source.read_row_group(0, columns=[key.top_level])
+    sample = source.read_row_group(0, columns=[key.leaf])
     values = key_values(sample, key)
     print("First names:", values[:5])
     print("Languages in first row group:", dict(Counter(languages_of(sample, key))))
@@ -213,6 +223,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true", help="count matches, download nothing")
     parser.add_argument("--key-column", help="override, e.g. file_name, image.path, lang:language")
     parser.add_argument("--limit-files", type=int, help="process at most N files per split")
+    parser.add_argument(
+        "--min-pages",
+        type=int,
+        default=1,
+        help="skip row groups with fewer wanted pages (each costs a whole ~16 MB group)",
+    )
+    parser.add_argument("--plan", type=Path, help="write per-row-group counts (JSON) here")
     args = parser.parse_args(argv)
 
     from huggingface_hub import HfApi, HfFileSystem  # imported late: network library
@@ -240,6 +257,8 @@ def main(argv: list[str] | None = None) -> int:
     totals: Counter[str] = Counter()
     split_totals: dict[str, dict[str, int]] = {}
     downloaded = 0
+    skipped = 0
+    plan: list[dict[str, object]] = []
     out: Path | None = args.out
     for split, paths in files.items():
         split_counts: Counter[str] = Counter()
@@ -254,18 +273,28 @@ def main(argv: list[str] | None = None) -> int:
                 if args.key_column
                 else find_key_column(source.schema_arrow)
             )
-            report = subset_parquet(source, target, key, wanted, dry_run=args.dry_run)
+            report = subset_parquet(
+                source, target, key, wanted, dry_run=args.dry_run, min_pages=args.min_pages
+            )
             split_counts.update(report.kept)
             downloaded += report.bytes_downloaded
+            skipped += report.skipped_pages
+            plan.extend(
+                {"split": split, "file": path, "group": g, "pages": n, "bytes": size}
+                for g, n, size in report.groups
+            )
             print(
                 f"{path}: {report.rows} pages, kept {dict(report.kept)}, "
-                f"{report.bytes_downloaded / 1e6:.0f} MB"
+                f"skipped {report.skipped_pages}, {report.bytes_downloaded / 1e6:.0f} MB",
+                flush=True,
             )
         split_totals[split] = dict(split_counts)
         totals.update(split_counts)
 
     verb = "would download" if args.dry_run else "downloaded"
-    print(f"\nKept {dict(totals)} pages; {verb} about {downloaded / 1e9:.1f} GB.")
+    print(f"\nKept {dict(totals)} pages, skipped {skipped}; {verb} {downloaded / 1e9:.1f} GB.")
+    if args.plan:
+        args.plan.write_text(json.dumps(plan, indent=1), encoding="utf-8")
     if out and not args.dry_run:
         manifest = {
             "dataset": REPO_ID,

@@ -37,19 +37,36 @@ Results sections are filled only with measured numbers, stating dataset, split a
 
 ## Layout class set (fixed in Phase 3)
 
-| Id | Class | DocLayNet label |
-|---|---|---|
-| 0 | `title` | Title |
-| 1 | `section-heading` | Section-header |
-| 2 | `paragraph` | Text |
-| 3 | `list-item` | List-item |
-| 4 | `table` | Table |
-| 5 | `figure` | Picture |
-| 6 | `caption` | Caption |
-| 7 | `header` | Page-header |
-| 8 | `footer` | Page-footer |
-| 9 | `footnote` | Footnote |
-| 10 | `formula` | Formula |
+| Id | Class | DocLayNet label | IndicDLP labels |
+|---|---|---|---|
+| 0 | `title` | Title | chapter-title, headline |
+| 1 | `section-heading` | Section-header | section-title, sub-/subsub-section-title, sub-/subsub-headline |
+| 2 | `paragraph` | Text | paragraph, answer, author, contact-info, dateline, jumpline, quote, reference, website-link, sidebar |
+| 3 | `list-item` | List-item | first/second/third-level-question, options, all ordered/unordered list levels |
+| 4 | `table` | Table | table |
+| 5 | `figure` | Picture | figure, advertisement |
+| 6 | `caption` | Caption | figure-caption, table-caption |
+| 7 | `header` | Page-header | header; page-number, folio, flag in the top half |
+| 8 | `footer` | Page-footer | footer; page-number, folio, flag in the bottom half |
+| 9 | `footnote` | Footnote | footnote |
+| 10 | `formula` | Formula | formula |
+| — | dropped | — | placeholder-text (form blanks), index, table-of-contents |
+
+IndicDLP rules, from measuring how its boxes nest on the Hindi/Gujarati subset (8 training
+files, 72K boxes):
+
+- **Containers are unwrapped.** 96% of IndicDLP `header` and 95% of `footer` boxes are bands
+  around the page number, folio and running title; lists and top-level questions often
+  enclose sub-lists, sub-questions and options. A header, footer, list, question, sidebar or
+  advertisement box that holds other kept boxes is dropped and its contents kept. Text
+  inside a header/footer band becomes `header`/`footer`, as DocLayNet labels it; footnotes,
+  figures (logos), tables and formulas there keep their own class. (A first version turned
+  footnotes in footer bands into `footer` and kept only 74 of ~2,300 training footnotes;
+  the class counts caught it.)
+- **Lists stay whole.** IndicDLP draws one box per list (median 17% of the page) with no
+  item boxes inside, while DocLayNet draws one per item. Both map to `list-item`; the
+  mismatch is reported per source in the Phase 3 evaluation. Exam questions and option rows
+  are one box per item and match DocLayNet well.
 
 Defined in `ml/data_prep/layout_classes.py`; the ids are a contract with the exported model.
 Changes from the Phase 0 proposal:

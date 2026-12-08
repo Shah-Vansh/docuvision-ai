@@ -108,3 +108,19 @@ def test_file_without_matches_produces_no_output(tmp_path: Path) -> None:
 
     assert report.kept == {}
     assert not target.exists()
+
+
+def test_sparse_row_groups_are_skipped_below_min_pages(tmp_path: Path) -> None:
+    names = ["nv_gu_000001_0.png", "nv_bn_000002_0.png", "mg_hi_000005_0.png", "mg_hi_000006_1.png"]
+    source = write_parquet(tmp_path / "s.parquet", names, row_group_size=2)
+    target = tmp_path / "out" / "s.parquet"
+
+    report = subset_parquet(
+        source, target, KeyColumn(("image", "path"), False), {"hi", "gu"}, min_pages=2
+    )
+
+    assert dict(report.kept) == {"hi": 2}
+    assert report.skipped_pages == 1
+    assert [(group, pages) for group, pages, _ in report.groups] == [(0, 1), (1, 2)]
+    kept = pq.read_table(target).column("image").to_pylist()
+    assert [row["path"] for row in kept] == ["mg_hi_000005_0.png", "mg_hi_000006_1.png"]

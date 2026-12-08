@@ -40,14 +40,45 @@ and put it in the root `.env` as `HF_TOKEN=`. Then:
 
 ```bash
 uv run python -m data_prep.indicdlp_subset --inspect     # schema and sample page names
-uv run python -m data_prep.indicdlp_subset --dry-run     # pages and size that would download
-uv run python -m data_prep.indicdlp_subset --out D:/Dataset_project/indicdlp-hi-gu
+uv run python -m data_prep.indicdlp_subset --dry-run --plan outputs/indicdlp-plan.json
+uv run python -m data_prep.indicdlp_subset --min-pages 5 --out D:/Dataset_project/indicdlp-hi-gu
+# parquet -> YOLO in our classes -> DATA_ROOT/processed/layout/indicdlp
+uv run python -m data_prep.indicdlp_yolo
+# one data.yaml over both sources -> DATA_ROOT/processed/layout/data.yaml
+uv run python -m data_prep.layout_merge
 ```
 
 Only row groups that contain Hindi or Gujarati pages are downloaded in full; the rest are
-skipped after reading their small page-name column. Output keeps the source columns, one
-parquet file per source file, plus `manifest.json` with the dataset revision and counts.
-Re-running skips finished files, so an interrupted download resumes.
+skipped after reading only their page-name column (about 1 KB per row group). A row group
+is ~16 MB, so `--min-pages 5` skips groups holding only a few stray pages; the dry run
+prints the true download size and `--plan` writes the per-group counts. Output keeps the
+source columns, one parquet file per source file, plus `manifest.json` with the dataset
+revision and counts. Re-running skips finished files, so an interrupted download resumes.
+
+The label rules (containers unwrapped, page numbers by position) are described in
+[docs/models.md](../docs/models.md) and implemented in `data_prep/indicdlp_yolo.py`.
+
+## Layout training (Kaggle)
+
+`training/train_layout.py` is standalone (needs only `ultralytics`). Build the upload
+folder (pages shrunk to at most 1280 px as JPEG, labels unchanged, `data.yaml` and the
+script included), then upload `DATA_ROOT/kaggle/docuvision-layout` as a **private** Kaggle
+dataset named `docuvision-layout`:
+
+```bash
+uv run python -m data_prep.layout_kaggle
+```
+
+In a Kaggle notebook with a GPU and internet on, with the dataset attached:
+
+```bash
+pip install -q ultralytics==8.4.230
+python /kaggle/input/docuvision-layout/train_layout.py \
+    --data /kaggle/input/docuvision-layout --out /kaggle/working/layout
+```
+
+It trains YOLO26s at 1024 px without flips or rotation, stops after 11 hours, evaluates
+`best.pt` on the test split (merged and per source), exports ONNX and writes `report.json`.
 
 ## Preprocessing benchmark (Phase 2)
 

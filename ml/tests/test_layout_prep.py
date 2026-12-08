@@ -12,6 +12,8 @@ from data_prep.doclaynet_coco import coco_members
 from data_prep.doclaynet_yolo import convert, page_labels, yolo_line
 from data_prep.layout_classes import CLASS_ID, CLASSES, DOCLAYNET
 
+SPLIT_NAMES = ("train", "val", "test")
+
 
 def test_every_doclaynet_label_maps_to_a_class() -> None:
     assert set(DOCLAYNET.values()) == set(CLASSES)
@@ -109,3 +111,54 @@ def test_only_coco_json_members_are_fetched(name: str, expected: bool) -> None:
         archive.writestr(name, "{}")
     with zipfile.ZipFile(buffer) as archive:
         assert bool(coco_members(archive)) is expected
+
+
+def test_merged_yaml_lists_each_source_per_split(tmp_path: Path) -> None:
+    from data_prep.layout_merge import merged_yaml
+
+    for source, splits in (("doclaynet", SPLIT_NAMES), ("indicdlp", ("train", "val"))):
+        for split in splits:
+            (tmp_path / source / "images" / split).mkdir(parents=True)
+
+    text = merged_yaml(tmp_path)
+
+    assert "train:\n  - doclaynet/images/train\n  - indicdlp/images/train\n" in text
+    assert "test:\n  - doclaynet/images/test\nnames:" in text
+    assert "  10: formula" in text
+
+
+def test_training_yaml_helpers_retarget_and_split_by_source(tmp_path: Path) -> None:
+    from data_prep.layout_merge import merged_yaml
+    from training.train_layout import point_yaml_at, source_yaml, split_folders
+
+    for source in ("doclaynet", "indicdlp"):
+        for split in SPLIT_NAMES:
+            (tmp_path / source / "images" / split).mkdir(parents=True)
+    text = point_yaml_at(merged_yaml(tmp_path), Path("/kaggle/input/layout"))
+
+    assert text.startswith("path: /kaggle/input/layout\n")
+    assert split_folders(text)["test"] == ["doclaynet/images/test", "indicdlp/images/test"]
+    only = split_folders(source_yaml(text, "indicdlp"))
+    assert only["test"] == ["indicdlp/images/test"]
+    assert only["train"] == ["doclaynet/images/train", "indicdlp/images/train"]
+
+
+def test_kaggle_folder_has_small_jpegs_labels_yaml_and_script(tmp_path: Path) -> None:
+    from data_prep.layout_kaggle import build
+
+    layout = tmp_path / "layout"
+    for split in SPLIT_NAMES:
+        (layout / "indicdlp" / "images" / split).mkdir(parents=True)
+        (layout / "indicdlp" / "labels" / split).mkdir(parents=True)
+    Image.new("RGB", (2560, 1280), "white").save(layout / "indicdlp/images/train/p.png")
+    (layout / "indicdlp/labels/train/p.txt").write_text("2 0.5 0.5 0.1 0.1\n")
+    out = tmp_path / "kaggle"
+
+    pages = build(layout, out, workers=1)
+
+    with Image.open(out / "indicdlp/images/train/p.jpg") as image:
+        assert image.size == (1280, 640)
+    assert (out / "indicdlp/labels/train/p.txt").read_text() == "2 0.5 0.5 0.1 0.1\n"
+    assert (out / "data.yaml").read_text().startswith("path: .\ntrain:\n  - indicdlp/images/train")
+    assert (out / "train_layout.py").is_file()
+    assert pages == {"indicdlp": {"train": 1, "val": 0, "test": 0}}
