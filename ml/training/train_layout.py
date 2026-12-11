@@ -16,6 +16,13 @@ Kaggle notebook (GPU T4 or P100, internet on, dataset attached):
 
 Resume after a session ends (attach the previous run's output as a dataset):
     !python train_layout.py --data ... --out ... --resume /kaggle/input/<run>/train/weights/last.pt
+
+Only test and export weights that are already trained (about 20 minutes):
+    !python train_layout.py --data ... --out ... --weights /kaggle/input/<run>/train/weights/best.pt
+
+Kaggle stops a run at 12 hours and then keeps no test results, so training stops at 10
+hours by default: Ultralytics checks the time limit between epochs (~40 min each on a T4
+at 1024 px), and testing plus export need another ~20 minutes.
 """
 
 from __future__ import annotations
@@ -100,9 +107,10 @@ def main() -> None:
     parser.add_argument("--model", default="yolo26s.pt")
     parser.add_argument("--imgsz", type=int, default=1024)
     parser.add_argument("--epochs", type=int, default=60)
-    parser.add_argument("--hours", type=float, default=11.0, help="stop in time to test + export")
+    parser.add_argument("--hours", type=float, default=10.0, help="stop in time to test + export")
     parser.add_argument("--batch", type=int, default=-1, help="-1 = fit to GPU memory")
     parser.add_argument("--resume", type=Path, help="last.pt of an interrupted run")
+    parser.add_argument("--weights", type=Path, help="skip training: test and export these")
     args = parser.parse_args()
 
     import torch
@@ -114,7 +122,12 @@ def main() -> None:
     data_yaml = args.out / "data.yaml"
     data_yaml.write_text(text, encoding="utf-8")
 
-    if args.resume:
+    if args.weights:
+        # Copy into the writable output: export writes the .onnx next to the weights, and
+        # Kaggle inputs are read-only.
+        best = args.out / "best.pt"
+        best.write_bytes(args.weights.read_bytes())
+    elif args.resume:
         model = YOLO(str(args.resume))
         model.train(resume=True)
     else:
@@ -135,8 +148,8 @@ def main() -> None:
             plots=True,
             **AUGMENT,
         )
-
-    best = args.out / "train" / "weights" / "best.pt"
+    if not args.weights:
+        best = args.out / "train" / "weights" / "best.pt"
     model = YOLO(str(best))
     report: dict[str, Any] = {"test": {}}
     common = {"imgsz": args.imgsz, "split": "test", "project": str(args.out), "plots": False}
@@ -150,6 +163,7 @@ def main() -> None:
 
     onnx = model.export(format="onnx", imgsz=args.imgsz, dynamic=False, simplify=True)
     report["onnx"] = str(onnx)
+    report["weights"] = str(args.weights or best)
     report["run"] = {
         "model": args.model,
         "imgsz": args.imgsz,
