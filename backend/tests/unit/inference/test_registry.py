@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from docuvision.documents.processing import ORIENTATION_MODEL, load_orientation_model
+from docuvision.documents.processing import (
+    LAYOUT_MODEL,
+    ORIENTATION_MODEL,
+    load_layout_model,
+    load_orientation_model,
+)
 from docuvision.inference import fetch as fetch_cli
 from docuvision.inference.registry import (
     ModelUnavailableError,
@@ -104,6 +109,21 @@ def test_worker_refuses_to_start_orientation_without_the_model(tmp_path: Path) -
 
     with pytest.raises(ModelUnavailableError):
         load_orientation_model(settings)
+
+
+def test_layout_card_matches_the_model_classes() -> None:
+    from docuvision.vision.layout import LABELS
+
+    root = Path(__file__).resolve().parents[4] / "models"
+    card = load_card(root, LAYOUT_MODEL)
+
+    assert tuple(card.labels) == LABELS
+    assert card.source.revision in card.source.url
+
+
+def test_worker_refuses_to_start_layout_without_the_model(tmp_path: Path) -> None:
+    with pytest.raises(ModelUnavailableError):
+        load_layout_model(make_settings(models_root=str(tmp_path), layout=True))
 
 
 def test_fetch_command(

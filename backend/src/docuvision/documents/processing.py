@@ -24,6 +24,7 @@ from docuvision.pipeline import PIPELINE_VERSION
 from docuvision.pipeline.page import PageOutput, process_image, process_pdf_page
 from docuvision.pipeline.schemas import Script
 from docuvision.pipeline.script import languages_for
+from docuvision.vision.layout import LayoutModel, OnnxLayoutDetector
 from docuvision.vision.orientation import OnnxOrientationClassifier, OrientationModel
 from docuvision.vision.preprocess import PreprocessConfig
 
@@ -31,6 +32,7 @@ logger = get_logger(__name__)
 
 PAGE_IMAGE_QUALITY = 85
 ORIENTATION_MODEL = "doc-orientation"
+LAYOUT_MODEL = "layout"
 
 
 class SourceFileMissingError(Exception):
@@ -47,6 +49,12 @@ def load_orientation_model(settings: Settings) -> OnnxOrientationClassifier:
     return OnnxOrientationClassifier(path, threads=settings.ocr_threads)
 
 
+def load_layout_model(settings: Settings) -> OnnxLayoutDetector:
+    """Checks the weights against their card now (fail fast); loads them on first use."""
+    _, path = verified_weights(settings.models_root, LAYOUT_MODEL)
+    return OnnxLayoutDetector(path, threads=settings.ocr_threads)
+
+
 class DocumentProcessor:
     def __init__(
         self,
@@ -55,6 +63,7 @@ class DocumentProcessor:
         settings: Settings,
         ocr: OcrEngine,
         orientation: OrientationModel | None = None,
+        layout: LayoutModel | None = None,
     ) -> None:
         self._sessions = session_factory
         self._storage = storage
@@ -67,6 +76,9 @@ class DocumentProcessor:
         if orientation is None and "orient" in settings.preprocess_steps:
             orientation = load_orientation_model(settings)
         self._orientation = orientation
+        if layout is None and settings.layout:
+            layout = load_layout_model(settings)
+        self._layout = layout
 
     # ------------------------------------------------------------------ processing
 
@@ -185,6 +197,7 @@ class DocumentProcessor:
                 ocr=self._ocr,
                 preprocess_config=self._preprocess,
                 orientation_model=self._orientation,
+                layout_model=self._layout,
             )
         return process_image(
             source,
@@ -192,6 +205,7 @@ class DocumentProcessor:
             ocr=self._ocr,
             preprocess_config=self._preprocess,
             orientation_model=self._orientation,
+            layout_model=self._layout,
         )
 
     def _save_image(self, image: Image.Image, key: str) -> None:

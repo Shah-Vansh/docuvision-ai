@@ -69,16 +69,50 @@ dataset named `docuvision-layout`:
 uv run python -m data_prep.layout_kaggle
 ```
 
-In a Kaggle notebook with a GPU and internet on, with the dataset attached:
+In a Kaggle notebook (GPU, internet on, dataset attached), first copy the dataset to the
+notebook's local disk: reading from `/kaggle/input` measured 3-5 MB/s and made the first
+label scan take 15 minutes; from local disk it takes 20 seconds.
+
+```python
+import glob, os, shutil
+from concurrent.futures import ThreadPoolExecutor
+
+SRC = os.path.dirname(glob.glob('/kaggle/input/**/data.yaml', recursive=True)[0])
+DATA = '/tmp/docuvision-layout'
+files = [os.path.join(d, f) for d, _, fs in os.walk(SRC) for f in fs]
+def copy(path):
+    target = os.path.join(DATA, os.path.relpath(path, SRC))
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    shutil.copyfile(path, target)
+with ThreadPoolExecutor(32) as pool:
+    list(pool.map(copy, files))
+```
 
 ```bash
 pip install -q ultralytics==8.4.230
-python /kaggle/input/docuvision-layout/train_layout.py \
-    --data /kaggle/input/docuvision-layout --out /kaggle/working/layout
+python {DATA}/train_layout.py --data {DATA} --out /kaggle/working/layout
 ```
 
-It trains YOLO26s at 1024 px without flips or rotation, stops after 11 hours, evaluates
-`best.pt` on the test split (merged and per source), exports ONNX and writes `report.json`.
+It trains YOLO26s at 1024 px without flips or rotation, stops after 10 hours (Kaggle ends
+runs at 12), evaluates `best.pt` on the test split (merged and per source), exports ONNX
+and writes `report.json`. To test and export weights that are already trained, attach the
+earlier run's output and add `--weights <path to best.pt>`.
+
+## Layout evaluation on CPU (Phase 3)
+
+Scores the shipped ONNX model with the backend's own decoding, chooses the backend's
+score threshold and NMS overlap on validation pages, and reports on the test split:
+
+```bash
+uv run python -m evaluation.layout_eval predict --split val --pages 400
+uv run python -m evaluation.layout_eval predict --split test
+uv run python -m evaluation.layout_eval tune
+uv run python -m evaluation.layout_eval score
+```
+
+Predictions are stored per page under `outputs/phase-03/predictions/` (resumable); `score`
+writes `outputs/phase-03/layout-test.json`. Results:
+[docs/reports/phase-03-layout.md](../docs/reports/phase-03-layout.md).
 
 ## Preprocessing benchmark (Phase 2)
 

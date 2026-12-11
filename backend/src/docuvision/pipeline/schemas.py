@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field
 Box = tuple[int, int, int, int]
 Script = Literal["latin", "devanagari", "gujarati", "unknown"]
 TextSource = Literal["text_layer", "printed_ocr", "handwriting_ocr"]
+RegionKind = Literal["printed", "handwritten", "digital"]
 
 
 class Word(BaseModel):
@@ -28,12 +29,15 @@ class Line(BaseModel):
 
 
 class Region(BaseModel):
+    """A layout region: one of the layout model's classes (models/layout/card.yaml), or
+    "text" for lines outside every detected region and for pages processed without layout."""
+
     id: str
     label: str
     bbox: Box
     confidence: float = Field(ge=0, le=1)
     script: Script
-    kind: Literal["printed", "handwritten", "digital"]
+    kind: RegionKind
     reading_order: int
     lines: list[Line]
 

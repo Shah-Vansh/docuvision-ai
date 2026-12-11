@@ -1,0 +1,66 @@
+# Model card. Tracked in git; the weights file is not (fetch it, see models/README.md).
+name: layout
+version: 1.0.0
+task: Page layout detection (11 region classes) for English, Hindi and Gujarati documents
+architecture: Ultralytics YOLO26s (9.96M parameters, 22.8 GFLOPs at 1024 px), exported to ONNX
+trained_by: This project (ml/training/train_layout.py), from YOLO26s COCO weights
+# Derived from Ultralytics weights and code, so the weights follow its licence.
+license: AGPL-3.0
+
+file: model.onnx
+sha256: "0f2ca85abcbc2cc29047af5d84df9cfd5087b6f888fb74f3be69331cd001fb3c"
+size_bytes: 38434029
+source:
+  repository: Shah-Vansh/docuvision-ai
+  revision: layout-v1.0.0
+  url: https://github.com/Shah-Vansh/docuvision-ai/releases/download/layout-v1.0.0/model.onnx
+
+input:
+  # Letterbox: scale the page to fit 1024x1024 keeping its shape, centre it on grey (114),
+  # RGB, 0..1, NCHW float32, batch 1. Output [1, 15, 21504]: per candidate box the centre
+  # x, centre y, width, height (input pixels) and 11 class scores (0..1). Overlapping
+  # candidates are removed outside the model (class-wise NMS, backend vision/layout.py).
+  size: 1024
+  pad_value: 114
+  scale: 0.00392156862745098
+# Class ids 0-10; DocLayNet and IndicDLP label mapping in docs/models.md.
+labels:
+  - title
+  - section-heading
+  - paragraph
+  - list-item
+  - table
+  - figure
+  - caption
+  - header
+  - footer
+  - footnote
+  - formula
+
+training:
+  data: >-
+    DocLayNet-base pages with the official DocLayNet boxes (6,910 train pages, CDLA-Permissive-1.0)
+    and the Hindi/Gujarati part of IndicDLP (16,477 train pages, MIT), mapped to the classes above
+  image_size: 1024
+  augmentation: no flips or rotation; mosaic, scale 0.3, translate 0.05, HSV value/saturation
+  hardware: Kaggle, one Tesla T4, ~11 hours (stopped by the time limit), batch 6
+  software: ultralytics 8.4.230, torch 2.11.0+cu130, Python 3.13
+
+metrics:
+  # Test splits (never used for training or tuning): 499 DocLayNet + 2,064 IndicDLP pages.
+  # single_label = one class per box, as the backend returns (ml/evaluation/layout_eval.py,
+  # this ONNX file on CPU). multi_label = Ultralytics' validation protocol, comparable with
+  # published YOLO numbers. Details: docs/reports/phase-03-layout.md.
+  test_mAP50-95_single_label:
+    all: 0.533
+    doclaynet: 0.674
+    indicdlp_hindi_gujarati: 0.491
+  test_mAP50-95_multi_label:
+    all: 0.628
+    doclaynet: 0.711
+    indicdlp_hindi_gujarati: 0.596
+  test_f1_at_backend_threshold:  # score >= 0.3, NMS IoU 0.5, match at IoU 0.5
+    doclaynet: 0.853
+    indicdlp_hindi_gujarati: 0.768
+  cpu_seconds_per_page: 1.17  # median, i3-10100F, ONNX Runtime 1.32, 4 threads
+  report: docs/reports/phase-03-layout.md

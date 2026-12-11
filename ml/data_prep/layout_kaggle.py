@@ -42,7 +42,11 @@ def compact_image(source: Path, target: Path, max_side: int = MAX_SIDE) -> None:
     if scale < 1:
         size = (round(page.width * scale), round(page.height * scale))
         page = page.resize(size, Image.Resampling.LANCZOS)
-    page.save(target, "JPEG", quality=QUALITY)
+    # Write then rename: a build stopped mid-file must not leave a truncated image that a
+    # re-run would skip as done (this happened once; Ultralytics then dropped the page).
+    partial = target.with_suffix(".part")
+    page.save(partial, "JPEG", quality=QUALITY)
+    partial.replace(target)
 
 
 def _job(paths: tuple[Path, Path]) -> None:

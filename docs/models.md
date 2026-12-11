@@ -20,7 +20,7 @@ Results sections are filled only with measured numbers, stating dataset, split a
 | PDF input | pypdfium2 text layer + rendering | — | PyMuPDF (AGPL), pdf2image (Poppler) |
 | Orientation | PP-LCNet document orientation classifier (ONNX) + Devanagari headline check for 0 vs 180; headline check to be limited to Devanagari pages once script identification exists | — | Tesseract OSD (weak on Indic scripts), text-line 0/180 classifier (inverted on Hindi in our test) |
 | Preprocessing | OpenCV: perspective, deskew (projection profile), denoise, CLAHE, binarize (Sauvola/Otsu/adaptive) | — | UVDoc dewarping (optional later) |
-| Layout | Small YOLO (latest Ultralytics), our class set | ✅ | IndicDLP YOLOv10x (baseline/teacher), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
+| Layout | YOLO26s trained on DocLayNet + IndicDLP Hindi/Gujarati, 11 classes (ONNX, `models/layout/card.yaml`); XY-cut reading order | ✅ | IndicDLP YOLOv10x (baseline), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
 | Script identification | MobileNetV3-small classifier: Latin / Devanagari / Gujarati | ✅ | Unicode-based detection after OCR (circular) |
 | Text detection | PP-OCRv5 detection (DBNet) via RapidOCR | — | CRAFT, EAST |
 | Printed recognition — English | PP-OCRv5 Latin | — | Tesseract, docTR, TrOCR-printed |
@@ -103,6 +103,21 @@ Changes from the Phase 0 proposal:
 Estimates are replaced with measurements in Phase 9.
 
 ## Results
+
+### Layout (Phase 3)
+
+YOLO26s (`models/layout/card.yaml`), test splits never used for training or tuning.
+"Single label" is what the backend returns (one class per box); "multi-label" is
+Ultralytics' validation protocol, the one published YOLO numbers use.
+
+| Test pages | mAP50-95 single label | mAP50-95 multi-label | F1 at the backend threshold |
+|---|---|---|---|
+| DocLayNet (499) | 0.674 | 0.711 | 0.853 |
+| IndicDLP Hindi + Gujarati (2,064) | 0.491 | 0.596 | 0.768 |
+
+Median 1.17 s per page on the development CPU. Weakest on Hindi/Gujarati pages: title vs
+section-heading confusion, captions and formulas. Details, per-class scores and the
+threshold study: [reports/phase-03-layout.md](reports/phase-03-layout.md).
 
 ### Page orientation (Phase 2)
 

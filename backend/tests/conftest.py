@@ -40,6 +40,7 @@ def make_settings(**overrides: object) -> Settings:
         "refresh_cookie_secure": False,
         # No downloaded models in CI: tests that need them inject fakes or use @models.
         "preprocess_steps": "deskew",
+        "layout": False,
     }
     values.update(overrides)
     # _env_file=None: tests never read the developer's .env implicitly.

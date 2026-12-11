@@ -88,6 +88,9 @@ class Settings(DatabaseSettings):
         "deskew",
     ]
     preprocess_binarize: BinarizeMethod = "sauvola"
+    # Layout regions (title, paragraph, table, ...) and reading order. Needs the layout
+    # model (python -m docuvision.inference.fetch); off = one region per page, as before.
+    layout: bool = True
     worker_poll_seconds: float = Field(default=1.0, gt=0)
     job_heartbeat_seconds: float = Field(default=15.0, gt=0)
     # A running job without a heartbeat for this long is treated as crashed.

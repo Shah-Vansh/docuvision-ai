@@ -21,8 +21,9 @@ Only test and export weights that are already trained (about 20 minutes):
     !python train_layout.py --data ... --out ... --weights /kaggle/input/<run>/train/weights/best.pt
 
 Kaggle stops a run at 12 hours and then keeps no test results, so training stops at 10
-hours by default: Ultralytics checks the time limit between epochs (~40 min each on a T4
-at 1024 px), and testing plus export need another ~20 minutes.
+hours by default: Ultralytics checks the time limit only at the end of an epoch (~17 min
+each on a T4 at 1024 px, batch 6), then validates best.pt again, and testing plus export
+need another ~20 minutes. The first run used 11 hours and was cut off during testing.
 """
 
 from __future__ import annotations
