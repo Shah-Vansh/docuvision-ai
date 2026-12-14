@@ -20,7 +20,7 @@ Results sections are filled only with measured numbers, stating dataset, split a
 | PDF input | pypdfium2 text layer + rendering | — | PyMuPDF (AGPL), pdf2image (Poppler) |
 | Orientation | PP-LCNet document orientation classifier (ONNX) + Devanagari headline check for 0 vs 180; headline check to be limited to Devanagari pages once script identification exists | — | Tesseract OSD (weak on Indic scripts), text-line 0/180 classifier (inverted on Hindi in our test) |
 | Preprocessing | OpenCV: perspective, deskew (projection profile), denoise, CLAHE, binarize (Sauvola/Otsu/adaptive) | — | UVDoc dewarping (optional later) |
-| Layout | YOLO26s trained on DocLayNet + IndicDLP Hindi/Gujarati, 11 classes (ONNX, `models/layout/card.yaml`); XY-cut reading order | ✅ | IndicDLP YOLOv10x (baseline), DocLayout-YOLO, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
+| Layout | YOLO26s trained on DocLayNet + IndicDLP Hindi/Gujarati, 11 classes (ONNX, `models/layout/card.yaml`); XY-cut reading order | ✅ | IndicDLP DocLayout-YOLO (baseline, measured), IndicDLP YOLOv10x, PP-DocLayout, RT-DETR/D-FINE, LayoutLMv3 |
 | Script identification | MobileNetV3-small classifier: Latin / Devanagari / Gujarati | ✅ | Unicode-based detection after OCR (circular) |
 | Text detection | PP-OCRv5 detection (DBNet) via RapidOCR | — | CRAFT, EAST |
 | Printed recognition — English | PP-OCRv5 Latin | — | Tesseract, docTR, TrOCR-printed |
@@ -114,8 +114,12 @@ Ultralytics' validation protocol, the one published YOLO numbers use.
 |---|---|---|---|
 | DocLayNet (499) | 0.674 | 0.711 | 0.853 |
 | IndicDLP Hindi + Gujarati (2,064) | 0.491 | 0.596 | 0.768 |
+| Baseline: IndicDLP DocLayout-YOLO, same 2,064 pages | 0.575 | 0.595 | 0.827 |
 
-Median 1.17 s per page on the development CPU. Weakest on Hindi/Gujarati pages: title vs
+The baseline (IndicDLP's own model, 20.0M parameters, 7.36 s per page) finds regions as
+well as ours but chooses the single class better; its YOLOv10x file on Hugging Face is
+truncated, so DocLayout-YOLO is the published model compared. Median 1.17 s per page on
+the development CPU. Weakest on Hindi/Gujarati pages: title vs
 section-heading confusion, captions and formulas. Details, per-class scores and the
 threshold study: [reports/phase-03-layout.md](reports/phase-03-layout.md).
 

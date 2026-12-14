@@ -33,6 +33,11 @@ Export to ONNX for CPU inference.
   11 classes. YOLO26 can predict boxes end to end without non-maximum suppression (NMS),
   but the trained checkpoint and its ONNX export use the standard head (`end2end: False`),
   so the backend applies class-wise NMS itself (`vision/layout.py`); the decoding was
-  verified to reproduce the training run's test score. IndicDLP YOLOv10x remains the
-  reference: its predictions, mapped to our classes, are to be scored on the same IndicDLP
-  test pages (docs/reports/phase-03-layout.md).
+  verified to reproduce the training run's test score.
+- Phase 3 update: the IndicDLP YOLOv10x file on Hugging Face is truncated and cannot be
+  loaded, so the published reference is IndicDLP's DocLayout-YOLO, scored on the same
+  2,064 Hindi/Gujarati test pages with its classes mapped to ours. Our model ties it under
+  the Ultralytics protocol (mAP50-95 0.596 vs 0.595) at half the parameters and about 6x
+  the CPU speed, but is behind with one class per box (0.491 vs 0.575), mostly title vs
+  section-heading (docs/reports/phase-03-layout.md). The decision stands; the class choice
+  is the target for the next layout model.

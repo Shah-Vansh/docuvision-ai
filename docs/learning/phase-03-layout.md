@@ -257,4 +257,10 @@ holding its lines.
 - It runs in about 1.2 s per page on the development CPU through ONNX Runtime.
 - The weakest spots are measured, not guessed: title vs section-heading on Indian
   newspapers and magazines, captions and formulas.
-- The comparison with IndicDLP's own model is pending access to its weights.
+- Against IndicDLP's own DocLayout-YOLO on the same Hindi/Gujarati test pages, it finds
+  regions equally well (0.596 vs 0.595, Ultralytics protocol) at half the size and about
+  6x the speed, but picks the single class less well (0.491 vs 0.575). A baseline is only
+  fair when it runs on the same pages, with the same class mapping and the same scorer.
+- Always check a downloaded checkpoint: IndicDLP's YOLOv10x file is truncated on the Hub
+  (its checksum matches, so the upload itself is broken), and a pickle checkpoint should be
+  scanned for what it imports before it is loaded.

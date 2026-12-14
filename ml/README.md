@@ -114,6 +114,21 @@ Predictions are stored per page under `outputs/phase-03/predictions/` (resumable
 writes `outputs/phase-03/layout-test.json`. Results:
 [docs/reports/phase-03-layout.md](../docs/reports/phase-03-layout.md).
 
+**IndicDLP baseline.** IndicDLP's DocLayout-YOLO model (`doclayout_yolo_indicdlp.pt` from
+the gated `IndicDLP/IndicDLP-model` repository on Hugging Face; accept its terms first) is
+run on the same IndicDLP test pages and scored the same way. Its package is not an ml
+dependency, so prediction runs in a throwaway environment outside the repository:
+
+```bash
+uv venv baseline-env
+uv pip install --python baseline-env doclayout-yolo huggingface_hub torch --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple
+baseline-env/Scripts/python evaluation/indicdlp_baseline_predict.py doclayout_yolo_indicdlp.pt "$DATA_ROOT/kaggle/docuvision-layout/indicdlp/images/test" baseline-out/indicdlp
+uv run python -m evaluation.layout_baseline baseline-out/indicdlp   # writes outputs/phase-03/baseline-test.json
+```
+
+About 7 s per page on the development CPU (4 hours for the 2,064 pages; resumable). The
+YOLOv10x file in that repository is truncated and cannot be loaded.
+
 ## Preprocessing benchmark (Phase 2)
 
 Measures what each preprocessing step does to OCR, how well page orientation is found in

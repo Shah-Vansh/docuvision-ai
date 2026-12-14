@@ -10,6 +10,10 @@ Questions answered here:
 4. How fast is it on the development machine?
 5. How does it compare with IndicDLP's published model?
 
+Short answer: it finds Hindi/Gujarati regions as well as IndicDLP's DocLayout-YOLO
+(multi-label mAP50-95 0.596 vs 0.595) at half the size and about 6x the CPU speed, but
+picks the right single class less often (0.491 vs 0.575), mainly title vs section-heading.
+
 Numbers come from the training run (`ml/training/train_layout.py`, Kaggle) and from
 `ml/evaluation/layout_eval.py` (CPU; how to run: [ml/README.md](../../ml/README.md)). Raw
 predictions and results are under `ml/outputs/phase-03/` (not committed).
@@ -132,14 +136,65 @@ faster options (INT8 quantisation, 800 px input) are measured in Phase 9.
 
 ## Comparison with IndicDLP's model
 
-IndicDLP publishes a YOLOv10x model (mAP50-95 57.7, Ultralytics protocol, on its full test
-set: 42 classes, 12 languages). That number is not comparable with ours (11 classes, two
-languages). A fair comparison runs their model on the same 2,064 Hindi/Gujarati test pages,
-maps its 42 classes to ours with the same rules used for the ground truth, and scores both
-models the same way.
+IndicDLP publishes three models trained on its full training set (42 classes, 12
+languages): YOLOv10x (mAP50-95 57.7 on its test set), DocLayout-YOLO (54.5) and RoDLA
+(53.1). Those numbers are not comparable with ours (11 classes, two languages), so their
+model was run on the same 2,064 Hindi/Gujarati test pages, its 42 classes were mapped to
+ours with the rules used for the ground truth (a list, header or footer box holding other
+boxes scoring at least 0.2 is dropped; page numbers go to header or footer by position),
+and both models were scored by the same evaluator.
 
-Status: **pending** — the model weights are gated on Hugging Face and the project account
-has not yet been granted access.
+The YOLOv10x file on Hugging Face is truncated (4.4 MB, a zip archive without its central
+directory; its checksum matches the one the Hub lists, so the upload itself is broken) and
+cannot be loaded. The comparison uses **DocLayout-YOLO** (`doclayout_yolo_indicdlp.pt`,
+20.0M parameters, 1024 px input), the next best published model. RoDLA (4.1 GB,
+InternImage-XL) is impractical on this machine.
+
+| IndicDLP Hindi + Gujarati test (2,064 pages) | Ours (YOLO26s) | IndicDLP DocLayout-YOLO |
+|---|---|---|
+| Multi-label mAP50-95 (Ultralytics protocol) | **0.596** | 0.595 |
+| Single-label mAP50-95 (one class per box) | 0.491 | **0.575** |
+| Single-label mAP50 | 0.657 | **0.753** |
+| Precision / recall / F1 at score 0.3, IoU 0.5 | 0.822 / 0.721 / 0.768 | 0.830 / 0.824 / **0.827** |
+| Parameters | **9.96M** | 20.0M |
+| CPU time per page (median, 4 threads) | **1.17 s** (ONNX Runtime) | 7.36 s (PyTorch) |
+| Also trained on English (DocLayNet) | yes | no |
+
+Per class, single label (multi-label in brackets):
+
+| Class | Ours | DocLayout-YOLO |
+|---|---|---|
+| title | 0.374 (0.727) | **0.666** (0.717) |
+| section-heading | 0.304 (0.527) | **0.498** (0.526) |
+| paragraph | 0.643 (0.769) | **0.763** (0.774) |
+| list-item | **0.661** (0.690) | 0.653 (0.662) |
+| table | 0.771 (0.810) | **0.806** (0.813) |
+| figure | 0.593 (0.699) | **0.693** (0.699) |
+| caption | 0.255 (0.353) | **0.333** (0.353) |
+| header | 0.458 (0.547) | **0.508** (0.530) |
+| footer | 0.509 (0.546) | **0.519** (0.537) |
+| footnote | **0.534** (0.572) | 0.525 (0.567) |
+| formula | 0.298 (0.319) | **0.361** (0.366) |
+
+What it shows:
+
+- **Finding regions: equal.** Under the protocol published numbers use, the two models
+  tie (0.596 vs 0.595), and per class within 0.03 except formula. Our model, half the size
+  and also trained for English pages, finds Hindi/Gujarati regions as well as a model
+  trained only on Indian documents.
+- **Choosing one class: theirs is better (+0.08).** Their single-label score is close to
+  their multi-label score (0.575 vs 0.595); ours drops by 0.105. The gap is almost all in
+  title, section-heading and paragraph. Two likely reasons: their model was trained on the
+  42 fine-grained IndicDLP labels (headline, sub-headline, section-title...), which teaches
+  the size and position cues our two merged classes blur; and YOLOv10's one-to-one head is
+  trained to give each object a single box with a single class, while our export uses the
+  one-to-many head plus NMS, where a second-choice class can still win a box.
+- **Speed: ours is about 6x faster** on this CPU, though the runtimes differ (ONNX Runtime
+  vs PyTorch); half the parameters accounts for much of it.
+
+Next steps for the class choice (not done in this phase): export YOLO26's end-to-end
+(one-to-one) head and score it single-label, and train with the finer IndicDLP heading
+labels before mapping them to ours.
 
 ## Limitations
 

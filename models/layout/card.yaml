@@ -63,4 +63,11 @@ metrics:
     doclaynet: 0.853
     indicdlp_hindi_gujarati: 0.768
   cpu_seconds_per_page: 1.17  # median, i3-10100F, ONNX Runtime 1.32, 4 threads
+  # IndicDLP's DocLayout-YOLO (20.0M parameters) on the same 2,064 IndicDLP test pages,
+  # mapped to our classes (ml/evaluation/layout_baseline.py).
+  baseline_indicdlp_doclayout_yolo:
+    test_mAP50-95_single_label: 0.575
+    test_mAP50-95_multi_label: 0.595
+    test_f1_at_score_0.3: 0.827
+    cpu_seconds_per_page: 7.36  # PyTorch, same machine
   report: docs/reports/phase-03-layout.md
