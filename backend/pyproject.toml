@@ -20,7 +20,7 @@ dependencies = [
     "rapidocr>=3.10.0",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
-    "uvicorn[standard]>=0.55.0",
+    "uvicorn[standard]>=0.56.0",
 ]
 
 [build-system]
