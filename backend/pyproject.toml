@@ -8,16 +8,16 @@ dependencies = [
     "argon2-cffi>=25.1.0",
     "asyncpg>=0.32.0",
     "email-validator>=2.4.0",
-    "fastapi>=0.165.2",
+    "fastapi>=0.168.3",
     "onnxruntime>=1.32.0",
     "pillow>=13.0.0",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
     "pypdfium2>=5.15.2",
-    "python-multipart>=0.0.34",
-    "pyyaml>=6.0.4",
-    "rapidocr>=3.10.0",
+    "python-multipart>=0.0.37",
+    "pyyaml>=6.0.5",
+    "rapidocr>=3.10.1",
     "sqlalchemy[asyncio]>=2.1.10",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.55.0",
@@ -32,13 +32,13 @@ packages = ["src/docuvision"]
 
 [dependency-groups]
 dev = [
-    "httpx2>=2.18.0",
-    "mypy>=2.4.1",
+    "httpx2>=2.18.1",
+    "mypy>=2.5.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "python-dotenv>=1.2.4",
-    "ruff>=0.17.6",
+    "ruff>=0.17.8",
     "types-pyyaml>=6.0.12.20261206",
 ]
 
